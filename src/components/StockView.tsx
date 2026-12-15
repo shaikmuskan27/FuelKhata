@@ -402,162 +402,159 @@ export function StockView({
         </div>
       </div>
 
-      {/* Add Tanker Stock + Tanker Logs Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <form
-          onSubmit={handleAddStock}
-          className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
-        >
-          <div className="flex items-center gap-2.5">
-            <Truck className="w-5 h-5 text-[#0B5ED7]" />
-            <h2 className="text-lg font-bold text-slate-900">{t.addTankerStock}</h2>
-          </div>
-
-          {stockMsg && (
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
-              <span>{stockMsg}</span>
+      {/* Owner-Only: Add Tanker Stock + Recent Tanker Logs | Staff: Read-Only Live Stock Notice */}
+      {role === 'owner' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleAddStock}
+            className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
+          >
+            <div className="flex items-center gap-2.5">
+              <Truck className="w-5 h-5 text-[#0B5ED7]" />
+              <h2 className="text-lg font-bold text-slate-900">{t.addTankerStock}</h2>
             </div>
-          )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setFuelType('petrol')}
-              className={`min-h-[56px] rounded-xl border-2 font-bold text-base flex items-center justify-center gap-2 ${
-                fuelType === 'petrol'
-                  ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                  : 'border-slate-200 text-slate-700'
-              }`}
-            >
-              <Fuel className="w-5 h-5" />
-              <span>{t.petrol}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setFuelType('diesel')}
-              className={`min-h-[56px] rounded-xl border-2 font-bold text-base flex items-center justify-center gap-2 ${
-                fuelType === 'diesel'
-                  ? 'border-amber-600 bg-amber-50 text-amber-950'
-                  : 'border-slate-200 text-slate-700'
-              }`}
-            >
-              <Droplets className="w-5 h-5" />
-              <span>{t.diesel}</span>
-            </button>
-          </div>
+            {stockMsg && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+                <span>{stockMsg}</span>
+              </div>
+            )}
 
-          <div className="grid grid-cols-4 gap-2">
-            {TANKER_PRESETS.map((val) => (
+            <div className="grid grid-cols-2 gap-3">
               <button
-                key={val}
                 type="button"
-                onClick={() => setLitresStr(String(val))}
-                className={`min-h-[44px] rounded-xl font-num font-bold text-xs sm:text-sm border ${
-                  parseFloat(litresStr) === val
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'
+                onClick={() => setFuelType('petrol')}
+                className={`min-h-[56px] rounded-xl border-2 font-bold text-base flex items-center justify-center gap-2 ${
+                  fuelType === 'petrol'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                    : 'border-slate-200 text-slate-700'
                 }`}
               >
-                +{val.toLocaleString('en-IN')}
-                {t.litresShort}
+                <Fuel className="w-5 h-5" />
+                <span>{t.petrol}</span>
               </button>
-            ))}
-          </div>
+              <button
+                type="button"
+                onClick={() => setFuelType('diesel')}
+                className={`min-h-[56px] rounded-xl border-2 font-bold text-base flex items-center justify-center gap-2 ${
+                  fuelType === 'diesel'
+                    ? 'border-amber-600 bg-amber-50 text-amber-950'
+                    : 'border-slate-200 text-slate-700'
+                }`}
+              >
+                <Droplets className="w-5 h-5" />
+                <span>{t.diesel}</span>
+              </button>
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1.5">
-                {t.tankerLitresLabel}
-              </label>
+            <div className="grid grid-cols-4 gap-2">
+              {TANKER_PRESETS.map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setLitresStr(String(val))}
+                  className={`min-h-[44px] rounded-xl font-num font-bold text-xs sm:text-sm border ${
+                    parseFloat(litresStr) === val
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  +{val.toLocaleString('en-IN')}
+                  {t.litresShort}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1.5">
+                  {t.tankerLitresLabel}
+                </label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="1"
+                  min="1"
+                  max="500000"
+                  required
+                  placeholder="4000"
+                  value={litresStr}
+                  onChange={(e) => setLitresStr(e.target.value)}
+                  className="w-full min-h-[52px] px-4 rounded-xl border border-slate-300 text-xl font-extrabold font-num text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-1.5">{t.date}</label>
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full min-h-[52px] px-4 rounded-xl border border-slate-300 font-num font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
-                type="number"
-                inputMode="decimal"
-                step="1"
-                min="1"
-                max="500000"
-                required
-                placeholder="4000"
-                value={litresStr}
-                onChange={(e) => setLitresStr(e.target.value)}
-                className="w-full min-h-[52px] px-4 rounded-xl border border-slate-300 text-xl font-extrabold font-num text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                type="text"
+                maxLength={60}
+                value={tankerRef}
+                onChange={(e) => setTankerRef(e.target.value)}
+                placeholder={t.tankerRefOptional}
+                className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+              />
+              <input
+                type="text"
+                maxLength={200}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={t.notesOptional}
+                className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-bold text-slate-700 mb-1.5">{t.date}</label>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full min-h-[52px] px-4 rounded-xl border border-slate-300 font-num font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
-              />
+            <button
+              type="submit"
+              disabled={savingStock || !litresStr}
+              className="w-full min-h-[56px] rounded-2xl bg-[#0B5ED7] hover:bg-blue-700 active:scale-[0.99] text-white font-extrabold text-base transition-all disabled:opacity-60"
+            >
+              {savingStock ? t.saving : t.saveStockBtn}
+            </button>
+          </form>
+
+          {/* Recent Tanker Logs (Owner Only) */}
+          <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-slate-900">{t.recentTankerLogs}</h2>
             </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              maxLength={60}
-              value={tankerRef}
-              onChange={(e) => setTankerRef(e.target.value)}
-              placeholder={t.tankerRefOptional}
-              className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
-            />
-            <input
-              type="text"
-              maxLength={200}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder={t.notesOptional}
-              className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={savingStock || !litresStr}
-            className="w-full min-h-[56px] rounded-2xl bg-[#0B5ED7] hover:bg-blue-700 active:scale-[0.99] text-white font-extrabold text-base transition-all disabled:opacity-60"
-          >
-            {savingStock ? t.saving : t.saveStockBtn}
-          </button>
-        </form>
-
-        {/* Recent Tanker Logs (Owner sees all; Staff sees only their own logs) */}
-        <div className="lg:col-span-6 bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900">{t.recentTankerLogs}</h2>
-            {role === 'staff' && (
-              <span className="text-xs font-semibold text-slate-500">{t.onlyYourEntriesNote}</span>
-            )}
-          </div>
-          {stockLogs.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">{t.noStockLogsYet}</div>
-          ) : (
-            <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
-              {stockLogs.map((log) => (
-                <div key={log.id} className="px-5 py-3.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-base font-bold text-slate-900">
-                        {log.fuelType === 'petrol' ? t.petrol : t.diesel}
-                        {log.tankerRef ? ` · ${log.tankerRef}` : ''}
-                      </p>
-                      <p className="text-xs text-slate-500 truncate">
-                        {log.date} · {log.createdByName}
-                        {log.notes ? ` · ${log.notes}` : ''}
-                      </p>
+            {stockLogs.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">{t.noStockLogsYet}</div>
+            ) : (
+              <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+                {stockLogs.map((log) => (
+                  <div key={log.id} className="px-5 py-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-base font-bold text-slate-900">
+                          {log.fuelType === 'petrol' ? t.petrol : t.diesel}
+                          {log.tankerRef ? ` · ${log.tankerRef}` : ''}
+                        </p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {log.date} · {log.createdByName}
+                          {log.notes ? ` · ${log.notes}` : ''}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-lg font-extrabold font-num shrink-0 ${
+                          log.fuelType === 'petrol' ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        +{formatLitres(log.litres, t.litresShort)}
+                      </span>
                     </div>
-                    <span
-                      className={`text-lg font-extrabold font-num shrink-0 ${
-                        log.fuelType === 'petrol' ? 'text-emerald-700' : 'text-amber-700'
-                      }`}
-                    >
-                      +{formatLitres(log.litres, t.litresShort)}
-                    </span>
-                  </div>
-                  {role === 'owner' && (
                     <div className="flex justify-end">
                       {confirmVoidLogId === log.id ? (
                         <div className="flex items-center gap-2 text-xs">
@@ -589,13 +586,19 @@ export function StockView({
                         </button>
                       )}
                     </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-slate-600 leading-relaxed">
+          Live Petrol and Diesel stock updates automatically after every fuel sale. Only the{' '}
+          <strong className="text-slate-900">{t.roleOwner}</strong> can enter tanker deliveries or
+          update Petrol &amp; Diesel stock quantities.
+        </div>
+      )}
 
       {/* Owner-Only Fuel Rates, Low-Stock Limit, PIN & Multi-Staff Management */}
       {role === 'owner' && (

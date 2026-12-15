@@ -256,13 +256,19 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'petrolStock', 'dieselStock', 'seededSample', 'updatedAt'
             ])) ||
-          // Action: Staff or Owner adjusts petrol stock (sale deduction or tanker delivery)
-          ((isStationMember(stationId) || isBootstrappedAdmin()) &&
+          // Action: Staff records a fuel sale (can ONLY deduct/decrease petrol stock, never add or update upward)
+          (isStationMember(stationId) &&
+            incoming().petrolStock < existing().petrolStock &&
             incoming().diff(existing()).affectedKeys().hasOnly(['petrolStock', 'updatedAt'])) ||
-          // Action: Staff or Owner adjusts diesel stock (sale deduction or tanker delivery)
-          ((isStationMember(stationId) || isBootstrappedAdmin()) &&
+          // Action: Staff records a fuel sale (can ONLY deduct/decrease diesel stock, never add or update upward)
+          (isStationMember(stationId) &&
+            incoming().dieselStock < existing().dieselStock &&
             incoming().diff(existing()).affectedKeys().hasOnly(['dieselStock', 'updatedAt'])) ||
-          // Action: Owner direct stock calibration or cross-fuel entry edit
+          // Action: Owner adjusts petrol, diesel, or both stock quantities (tanker arrival, dip calibration, edit/void)
+          ((isStationOwner(stationId) || isBootstrappedAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['petrolStock', 'updatedAt'])) ||
+          ((isStationOwner(stationId) || isBootstrappedAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['dieselStock', 'updatedAt'])) ||
           ((isStationOwner(stationId) || isBootstrappedAdmin()) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['petrolStock', 'dieselStock', 'updatedAt']))
         );
@@ -376,24 +382,16 @@ service cloud.firestore {
       }
 
       match /stockLogs/{logId} {
-        // Strict RBAC isolation: Owner sees all tanker logs; Staff sees only their own tanker logs.
+        // Only Owner can enter, view, or undo tanker stock delivery logs.
         allow get: if isVerifiedUser() && isValidId(stationId) && isValidId(logId) &&
-          (
-            isStationOwner(stationId) ||
-            isBootstrappedAdmin() ||
-            (isStationMember(stationId) && existing().createdBy == request.auth.uid)
-          );
+          (isStationOwner(stationId) || isBootstrappedAdmin());
         allow list: if isVerifiedUser() && isValidId(stationId) &&
-          (
-            isStationOwner(stationId) ||
-            isBootstrappedAdmin() ||
-            (isStationMember(stationId) && resource.data.createdBy == request.auth.uid)
-          );
+          (isStationOwner(stationId) || isBootstrappedAdmin());
         allow create: if isVerifiedUser() && isValidId(stationId) && isValidId(logId) &&
           isValidStockLog(incoming()) &&
           incoming().createdBy == request.auth.uid &&
           incoming().createdAt == request.time &&
-          (isStationMember(stationId) || isBootstrappedAdmin()) &&
+          (isStationOwner(stationId) || isBootstrappedAdmin()) &&
           exists(/databases/$(database)/documents/stations/$(stationId));
         allow update: if false;
         allow delete: if isVerifiedUser() && isValidId(stationId) && isValidId(logId) &&

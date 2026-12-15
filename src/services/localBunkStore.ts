@@ -592,6 +592,9 @@ export function localAddTankerStock(
     notes: string;
   }
 ): LocalWorkspace {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can enter or update fuel stock quantities.');
+  }
   const litres = round2(Math.max(1, params.litres));
   const log: StockLog = {
     id: makeId('stk'),

@@ -282,37 +282,29 @@ function FuelKhataApp() {
       (error) => handleFirestoreError(error, OperationType.LIST, txPath)
     );
 
-    // Stock Logs: Owner gets all logs; Staff strictly queries only createdBy == uid
-    const stockPath = `stations/${stationId}/stockLogs`;
-    const stockQuery =
-      cloudRole === 'owner'
-        ? query(
-            collection(db, 'stations', stationId, 'stockLogs'),
-            orderBy('createdAt', 'desc'),
-            limit(150)
-          )
-        : query(
-            collection(db, 'stations', stationId, 'stockLogs'),
-            where('createdBy', '==', uid),
-            limit(150)
-          );
-
-    const unsubStock = onSnapshot(
-      stockQuery,
-      (snap) => {
-        const rows = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<StockLog, 'id'>),
-        }));
-        setCloudStockLogs(cloudRole === 'owner' ? rows : sortNewestFirst(rows));
-      },
-      (error) => handleFirestoreError(error, OperationType.LIST, stockPath)
-    );
-
-    // Members & Personal Staff Invite Codes: Owner ONLY
+    // Stock Logs, Members & Personal Staff Invite Codes: Owner ONLY
+    let unsubStock: (() => void) | null = null;
     let unsubMembers: (() => void) | null = null;
     let unsubInvites: (() => void) | null = null;
     if (cloudRole === 'owner') {
+      const stockPath = `stations/${stationId}/stockLogs`;
+      unsubStock = onSnapshot(
+        query(
+          collection(db, 'stations', stationId, 'stockLogs'),
+          orderBy('createdAt', 'desc'),
+          limit(150)
+        ),
+        (snap) => {
+          setCloudStockLogs(
+            snap.docs.map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<StockLog, 'id'>),
+            }))
+          );
+        },
+        (error) => handleFirestoreError(error, OperationType.LIST, stockPath)
+      );
+
       const memPath = `stations/${stationId}/members`;
       unsubMembers = onSnapshot(
         query(collection(db, 'stations', stationId, 'members'), limit(50)),
@@ -334,6 +326,7 @@ function FuelKhataApp() {
         (error) => handleFirestoreError(error, OperationType.LIST, invPath)
       );
     } else {
+      setCloudStockLogs([]);
       setCloudMembers([]);
       setCloudInvites([]);
     }
@@ -342,7 +335,7 @@ function FuelKhataApp() {
       unsubStation();
       unsubCustomers();
       unsubTx();
-      unsubStock();
+      if (unsubStock) unsubStock();
       if (unsubMembers) unsubMembers();
       if (unsubInvites) unsubInvites();
     };
@@ -433,6 +426,9 @@ function FuelKhataApp() {
           setLocalWs((prev) => (prev ? localVoidTransaction(prev, tx) : prev));
         },
         addTankerStock: async (params) => {
+          if (effectiveRole !== 'owner') {
+            throw new Error('Only Owner can enter or update fuel stock quantities.');
+          }
           setLocalWs((prev) => (prev ? localAddTankerStock(prev, params) : prev));
         },
         voidStockLog: async (log) => {
@@ -489,8 +485,12 @@ function FuelKhataApp() {
         if (effectiveRole !== 'owner') throw new Error('Only Owner can delete entries.');
         await voidTransaction({ stationId: stId, tx });
       },
-      addTankerStock: (params) =>
-        addTankerStock({ stationId: stId, actorName: currentUserName, ...params }),
+      addTankerStock: async (params) => {
+        if (effectiveRole !== 'owner') {
+          throw new Error('Only Owner can enter or update fuel stock quantities.');
+        }
+        await addTankerStock({ stationId: stId, actorName: currentUserName, ...params });
+      },
       voidStockLog: async (log) => {
         if (effectiveRole !== 'owner') throw new Error('Only Owner can void stock logs.');
         await voidStockLog({ stationId: stId, log });

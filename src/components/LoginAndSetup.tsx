@@ -84,7 +84,15 @@ export function LoginAndSetup({
     setAuthError('');
     setUnauthorizedHost('');
     if (!isFirebaseConfigured || !auth) {
-      setLocalSetupOpen(true);
+      if (mode === 'staff') {
+        if (hasExistingLocal) {
+          openLocalResumeModal('staff');
+        } else {
+          setAuthError('Ask the Owner to set up the bunk and fuel stock on this device first.');
+        }
+      } else {
+        setLocalSetupOpen(true);
+      }
       return;
     }
     setAuthLoading(true);
@@ -196,13 +204,13 @@ export function LoginAndSetup({
     e.preventDefault();
     onStartLocal({
       mode: 'create',
-      role: selectedMode,
+      role: 'owner',
       bunkName: bunkName.trim() || 'Sri Lakshmi Fuel Station',
       petrolRate: parseFloat(petrolRate) || 102.86,
       dieselRate: parseFloat(dieselRate) || 88.94,
       petrolStock: parseFloat(petrolStock) || 8000,
       dieselStock: parseFloat(dieselStock) || 10000,
-      staffName: staffName.trim() || (selectedMode === 'owner' ? 'Owner' : 'Staff 1'),
+      staffName: staffName.trim() || 'Owner',
     });
   }
 
@@ -353,29 +361,24 @@ export function LoginAndSetup({
                         : t.continueWithGoogle}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (hasExistingLocal) {
-                        openLocalResumeModal('staff');
-                      } else {
-                        setSelectedMode('staff');
-                        setLocalSetupOpen(true);
-                      }
-                    }}
-                    className={`w-full min-h-[48px] px-5 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-                      isFirebaseConfigured
-                        ? 'bg-slate-100 hover:bg-slate-200 text-slate-800'
-                        : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                    }`}
-                  >
-                    <Smartphone className="w-4 h-4 shrink-0" />
-                    <span>
-                      {hasExistingLocal
-                        ? 'Staff Device Login (Select Name & PIN)'
-                        : 'Quick Start as Staff (This Device)'}
-                    </span>
-                  </button>
+                  {hasExistingLocal ? (
+                    <button
+                      type="button"
+                      onClick={() => openLocalResumeModal('staff')}
+                      className={`w-full min-h-[48px] px-5 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+                        isFirebaseConfigured
+                          ? 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                          : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      }`}
+                    >
+                      <Smartphone className="w-4 h-4 shrink-0" />
+                      <span>Staff Device Login (Select Name &amp; PIN)</span>
+                    </button>
+                  ) : (
+                    <p className="text-xs text-slate-500 text-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5">
+                      Device Mode: Ask the Owner to set up the bunk on this device first, then log in here with your Staff PIN.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -385,8 +388,8 @@ export function LoginAndSetup({
           <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-bold text-emerald-700">
-                  Saved Permanently on This Device
+                <p className="text-xs font-bold text-[#0B5ED7]">
+                  Owner Bunk Setup · Saved on This Device
                 </p>
                 <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
                   {t.setupWelcome}
@@ -419,14 +422,14 @@ export function LoginAndSetup({
 
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                  Your Name ({selectedMode === 'owner' ? t.roleOwner : t.roleStaff})
+                  Owner Name
                 </label>
                 <input
                   type="text"
                   maxLength={60}
                   value={staffName}
                   onChange={(e) => setStaffName(e.target.value)}
-                  placeholder={selectedMode === 'owner' ? 'e.g. Rajesh (Owner)' : 'e.g. Ravi (Staff 1)'}
+                  placeholder="e.g. Rajesh (Owner)"
                   className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
                 />
               </div>
@@ -510,46 +513,25 @@ export function LoginAndSetup({
             </form>
           </div>
         ) : (
-          /* Step 2: Signed In with Google — Create Cloud Bunk (Owner) OR Join Existing Bunk (Staff) */
+          /* Step 2: Signed In with Google — Staff Join (Code Only) OR Owner Create Bunk */
           <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">
             <div className="space-y-1">
               <p className="text-sm font-medium text-slate-500">
                 {user?.displayName || user?.email}
               </p>
-              <h1 className="text-2xl font-extrabold text-slate-900">{t.setupWelcome}</h1>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 rounded-2xl">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedMode('owner');
-                  setFormError('');
-                }}
-                className={`min-h-[48px] px-3 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors ${
-                  selectedMode === 'owner'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Building2 className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t.createBunkTab}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedMode('staff');
-                  setFormError('');
-                }}
-                className={`min-h-[48px] px-3 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors ${
-                  selectedMode === 'staff'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <KeyRound className="w-4 h-4 shrink-0" />
-                <span className="truncate">{t.joinBunkTab}</span>
-              </button>
+              <h1 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+                {selectedMode === 'staff' ? (
+                  <>
+                    <KeyRound className="w-6 h-6 text-emerald-600 shrink-0" />
+                    <span>{t.joinBunkTab}</span>
+                  </>
+                ) : (
+                  <>
+                    <Building2 className="w-6 h-6 text-[#0B5ED7] shrink-0" />
+                    <span>{t.createBunkTab}</span>
+                  </>
+                )}
+              </h1>
             </div>
 
             {formError && (
@@ -648,6 +630,19 @@ export function LoginAndSetup({
                 >
                   {submitting ? t.saving : t.createBunkBtn}
                 </button>
+
+                <div className="pt-2 border-t border-slate-100 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMode('staff');
+                      setFormError('');
+                    }}
+                    className="text-xs font-bold text-emerald-700 hover:underline min-h-[36px] px-2"
+                  >
+                    Joining as Staff instead? Enter Bunk Code
+                  </button>
+                </div>
               </form>
             ) : (
               <form onSubmit={handleJoinCloudBunk} className="space-y-4">
@@ -688,6 +683,19 @@ export function LoginAndSetup({
                 >
                   {submitting ? t.saving : t.joinBunkBtn}
                 </button>
+
+                <div className="pt-2 border-t border-slate-100 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMode('owner');
+                      setFormError('');
+                    }}
+                    className="text-xs font-semibold text-slate-500 hover:text-[#0B5ED7] hover:underline min-h-[36px] px-2"
+                  >
+                    Are you the bunk Owner? Set up a new bunk
+                  </button>
+                </div>
               </form>
             )}
           </div>

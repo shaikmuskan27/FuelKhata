@@ -230,13 +230,15 @@ export function DashboardView({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('stock')}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold whitespace-nowrap shrink-0 self-start sm:self-center"
-          >
-            {t.addStock}
-          </button>
+          {role === 'owner' && (
+            <button
+              type="button"
+              onClick={() => onNavigate('stock')}
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold whitespace-nowrap shrink-0 self-start sm:self-center"
+            >
+              {t.addStock}
+            </button>
+          )}
         </div>
       )}
 
@@ -350,7 +352,11 @@ export function DashboardView({
       {/* Big Quick Action Buttons */}
       <section className="space-y-3">
         <h2 className="text-sm font-bold text-slate-600">{t.quickActions}</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div
+          className={`grid gap-3 ${
+            role === 'owner' ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'
+          }`}
+        >
           <button
             type="button"
             onClick={() => onNavigate('entry')}
@@ -375,14 +381,16 @@ export function DashboardView({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('stock')}
-            className="min-h-[68px] p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-900 font-bold text-base flex items-center justify-center gap-2.5 transition-all"
-          >
-            <Truck className="w-6 h-6 text-amber-600 shrink-0" />
-            <span className="whitespace-nowrap">{t.addStock}</span>
-          </button>
+          {role === 'owner' && (
+            <button
+              type="button"
+              onClick={() => onNavigate('stock')}
+              className="min-h-[68px] p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-900 font-bold text-base flex items-center justify-center gap-2.5 transition-all"
+            >
+              <Truck className="w-6 h-6 text-amber-600 shrink-0" />
+              <span className="whitespace-nowrap">{t.addStock}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -399,14 +407,16 @@ export function DashboardView({
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">{t.fuelStockAvailable}</h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('stock')}
-            className="text-sm font-semibold text-[#0B5ED7] hover:underline min-h-[40px] px-2 flex items-center gap-1"
-          >
-            <span>{t.addStock}</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
+          {role === 'owner' && (
+            <button
+              type="button"
+              onClick={() => onNavigate('stock')}
+              className="text-sm font-semibold text-[#0B5ED7] hover:underline min-h-[40px] px-2 flex items-center gap-1"
+            >
+              <span>{t.addStock}</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
