@@ -47,6 +47,8 @@ export function LoginAndSetup({
   const [localSetupOpen, setLocalSetupOpen] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [unauthorizedHost, setUnauthorizedHost] = useState('');
+  const [copiedHost, setCopiedHost] = useState(false);
 
   // Setup form state (shared by Cloud Owner Setup & Local Quick Setup)
   const [bunkName, setBunkName] = useState('');
@@ -64,6 +66,7 @@ export function LoginAndSetup({
   async function handleGoogleLogin(mode: 'owner' | 'staff') {
     setSelectedMode(mode);
     setAuthError('');
+    setUnauthorizedHost('');
     if (!isFirebaseConfigured || !auth) {
       setLocalSetupOpen(true);
       return;
@@ -72,12 +75,32 @@ export function LoginAndSetup({
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      const code = (err as { code?: string })?.code || '';
       const msg = err instanceof Error ? err.message : 'Google Sign-In unavailable.';
-      setAuthError(
-        `${msg} — You can also use Instant Device Mode below to start right away.`
-      );
+      if (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) {
+        setUnauthorizedHost(window.location.hostname);
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Browser blocked the Google sign-in popup. Please allow popups for this site and tap again, or use Device Mode below.'
+        );
+      } else {
+        setAuthError(
+          `${msg} — You can also use Instant Device Mode below to start right away.`
+        );
+      }
     } finally {
       setAuthLoading(false);
+    }
+  }
+
+  async function handleCopyHost() {
+    if (!unauthorizedHost) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedHost);
+      setCopiedHost(true);
+      setTimeout(() => setCopiedHost(false), 2000);
+    } catch {
+      setCopiedHost(false);
     }
   }
 
@@ -174,6 +197,34 @@ export function LoginAndSetup({
               </h1>
               <p className="text-base sm:text-lg text-slate-600">{t.tagline}</p>
             </div>
+
+            {unauthorizedHost && (
+              <div className="max-w-2xl mx-auto p-4 sm:p-5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 space-y-3">
+                <p className="text-sm font-bold">
+                  This domain is not authorized for Google Sign-In yet
+                </p>
+                <p className="text-xs sm:text-sm text-amber-900 leading-relaxed">
+                  Add this exact domain in{' '}
+                  <strong>Firebase Console → Authentication → Settings → Authorized domains</strong>{' '}
+                  (and make sure you open your main production URL, not a Vercel preview link):
+                </p>
+                <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-amber-200 px-3.5 py-2">
+                  <code className="text-xs sm:text-sm font-num font-bold text-slate-900 truncate">
+                    {unauthorizedHost}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyHost()}
+                    className="min-h-[36px] px-3 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold whitespace-nowrap shrink-0"
+                  >
+                    {copiedHost ? t.copied : 'Copy Domain'}
+                  </button>
+                </div>
+                <p className="text-xs text-amber-900">
+                  Or tap <strong>Quick Start on This Device</strong> below to use FuelKhata right now without Google login.
+                </p>
+              </div>
+            )}
 
             {authError && (
               <div className="max-w-xl mx-auto p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-medium text-center">
