@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Banknote,
+  Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
   CreditCard,
   Droplets,
   Fuel,
@@ -12,13 +15,13 @@ import {
   X,
 } from 'lucide-react';
 import { formatLitres, formatRupees, getTodayISO, type Translations } from '../i18n';
-import { addCustomer, recordFuelSale } from '../services/bunkService';
-import type { Customer, FuelType, PaymentMode, Station } from '../types';
+import type { BunkActions, Customer, FuelType, PaymentMode, Station } from '../types';
 
 interface Props {
   station: Station;
   customers: Customer[];
   preselectedCustomerId: string | null;
+  actions: BunkActions;
   t: Translations;
   onClearPreselect: () => void;
   onOpenCustomer: (customerId: string) => void;
@@ -31,6 +34,7 @@ export function NewEntryView({
   station,
   customers,
   preselectedCustomerId,
+  actions,
   t,
   onClearPreselect,
   onOpenCustomer,
@@ -61,10 +65,16 @@ export function NewEntryView({
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [copiedSlip, setCopiedSlip] = useState(false);
   const [savedBanner, setSavedBanner] = useState<{
     customerName: string;
     customerId: string;
+    fuelLabel: string;
+    litres: number;
     total: number;
+    paid: number;
+    balance: number;
+    date: string;
   } | null>(null);
 
   useEffect(() => {
@@ -74,7 +84,6 @@ export function NewEntryView({
     }
   }, [preselectedCustomerId, onClearPreselect]);
 
-  // Update default rate when fuel type switches
   function handleFuelChange(nextFuel: FuelType) {
     setFuelType(nextFuel);
     const nextRate = nextFuel === 'petrol' ? station.petrolRate : station.dieselRate;
@@ -99,7 +108,6 @@ export function NewEntryView({
     return Math.round(computedLitres * rateNum * 100) / 100;
   }, [inputMode, amountInputStr, computedLitres, rateNum]);
 
-  // Auto-sync amountPaid when paymentMode or total changes
   useEffect(() => {
     if (paymentMode === 'cash' || paymentMode === 'upi') {
       setAmountPaidStr(computedTotal > 0 ? String(computedTotal) : '0');
@@ -113,6 +121,9 @@ export function NewEntryView({
     Math.min(computedTotal, parseFloat(amountPaidStr) || 0)
   );
   const balanceNum = Math.max(0, Math.round((computedTotal - amountPaidNum) * 100) / 100);
+
+  const availableFuelStock = fuelType === 'petrol' ? station.petrolStock : station.dieselStock;
+  const exceedsStock = computedLitres > 0 && computedLitres > availableFuelStock;
 
   const selectedCustomer = useMemo(
     () => customers.find((c) => c.id === selectedCustomerId) || null,
@@ -136,8 +147,7 @@ export function NewEntryView({
     setAddingCustomer(true);
     setErrorMsg('');
     try {
-      const created = await addCustomer({
-        stationId: station.id,
+      const created = await actions.addCustomer({
         name: newName,
         phone: newPhone,
         vehicleNo: newVehicle,
@@ -172,8 +182,7 @@ export function NewEntryView({
 
     setSaving(true);
     try {
-      await recordFuelSale({
-        stationId: station.id,
+      await actions.recordSale({
         customer: selectedCustomer,
         fuelType,
         litres: computedLitres,
@@ -188,8 +197,14 @@ export function NewEntryView({
       setSavedBanner({
         customerName: selectedCustomer.name,
         customerId: selectedCustomer.id,
+        fuelLabel: fuelType === 'petrol' ? t.petrol : t.diesel,
+        litres: computedLitres,
         total: computedTotal,
+        paid: amountPaidNum,
+        balance: balanceNum,
+        date,
       });
+      setCopiedSlip(false);
       setLitresStr('');
       setAmountInputStr('');
       setNotes('');
@@ -203,6 +218,26 @@ export function NewEntryView({
     }
   }
 
+  async function handleCopyReceipt() {
+    if (!savedBanner) return;
+    const text = [
+      `${station.name} — Fuel Slip`,
+      `Date: ${savedBanner.date}`,
+      `Customer: ${savedBanner.customerName}`,
+      `Fuel: ${savedBanner.fuelLabel} (${formatLitres(savedBanner.litres)})`,
+      `Total: ${formatRupees(savedBanner.total)}`,
+      `Paid: ${formatRupees(savedBanner.paid)}`,
+      `Balance Added: ${formatRupees(savedBanner.balance)}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSlip(true);
+      setTimeout(() => setCopiedSlip(false), 2000);
+    } catch {
+      setCopiedSlip(false);
+    }
+  }
+
   return (
     <div className="max-w-3xl mx-auto space-y-5">
       <div className="flex items-center justify-between">
@@ -210,7 +245,6 @@ export function NewEntryView({
         <span className="text-sm font-semibold font-num text-slate-500">{date}</span>
       </div>
 
-      {/* Confirmation Banner */}
       {savedBanner && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -218,17 +252,29 @@ export function NewEntryView({
             <div>
               <p className="text-base font-bold text-emerald-900">{t.entrySavedMsg}</p>
               <p className="text-sm text-emerald-800">
-                {savedBanner.customerName} · {formatRupees(savedBanner.total)}
+                {savedBanner.customerName} · {savedBanner.fuelLabel}{' '}
+                {formatLitres(savedBanner.litres, t.litresShort)} ·{' '}
+                {formatRupees(savedBanner.total)}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenCustomer(savedBanner.customerId)}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-sm font-bold whitespace-nowrap shrink-0"
-          >
-            {t.transactionHistory}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleCopyReceipt()}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
+            >
+              {copiedSlip ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              <span>{copiedSlip ? t.copied : 'Copy Slip'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenCustomer(savedBanner.customerId)}
+              className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold whitespace-nowrap"
+            >
+              {t.transactionHistory}
+            </button>
+          </div>
         </div>
       )}
 
@@ -417,7 +463,6 @@ export function NewEntryView({
 
         {/* 2. Fuel Type & Quantity */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-5">
-          {/* Big Petrol / Diesel Selector */}
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -464,7 +509,6 @@ export function NewEntryView({
             </button>
           </div>
 
-          {/* Entry mode switch: By Litres OR By Amount */}
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-bold text-slate-700">{t.quickLitres}</span>
             <div className="inline-flex p-1 bg-slate-100 rounded-xl">
@@ -489,7 +533,6 @@ export function NewEntryView({
             </div>
           </div>
 
-          {/* 1-Tap Quick Preset Buttons */}
           {inputMode === 'litres' ? (
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {QUICK_LITRES.map((val) => (
@@ -527,7 +570,6 @@ export function NewEntryView({
             </div>
           )}
 
-          {/* Inputs: Litres / Amount + Rate */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {inputMode === 'litres' ? (
               <div>
@@ -582,7 +624,16 @@ export function NewEntryView({
             </div>
           </div>
 
-          {/* Auto-Calculated Total Summary Strip */}
+          {exceedsStock && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                Tank stock is {formatLitres(availableFuelStock, t.litresShort)} — remember to add
+                tanker delivery in Stock if refilled.
+              </span>
+            </div>
+          )}
+
           <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-4">
             <div>
               <p className="text-xs text-slate-300 font-medium">{t.totalAmount}</p>
@@ -688,7 +739,6 @@ export function NewEntryView({
             </div>
           </div>
 
-          {/* Date & Optional Note */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -718,7 +768,6 @@ export function NewEntryView({
           </div>
         </div>
 
-        {/* Big Submit Button */}
         <button
           type="submit"
           disabled={saving}

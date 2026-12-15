@@ -13,14 +13,15 @@ import {
   Users,
 } from 'lucide-react';
 import { formatLitres, formatRupees, getTodayISO, type Translations } from '../i18n';
-import { seedSampleDataOnce } from '../services/bunkService';
-import type { Customer, Station, TabKey, Transaction, UserRole } from '../types';
+import type { BunkActions, Customer, Station, TabKey, Transaction, UserRole } from '../types';
 
 interface Props {
   station: Station;
   role: UserRole;
+  isLocalMode: boolean;
   customers: Customer[];
   transactions: Transaction[];
+  actions: BunkActions;
   t: Translations;
   onNavigate: (tab: TabKey) => void;
   onOpenCustomer: (customerId: string) => void;
@@ -29,8 +30,10 @@ interface Props {
 export function DashboardView({
   station,
   role,
+  isLocalMode,
   customers,
   transactions,
+  actions,
   t,
   onNavigate,
   onOpenCustomer,
@@ -43,14 +46,17 @@ export function DashboardView({
   const metrics = useMemo(() => {
     const todayTx = transactions.filter((tx) => tx.date === today);
     let todaySales = 0;
-    let collectedToday = 0;
+    let cashToday = 0;
+    let upiToday = 0;
 
     for (const tx of todayTx) {
       if (tx.type === 'sale') {
         todaySales += tx.totalAmount;
-        collectedToday += tx.amountPaid;
+        if (tx.paymentMode === 'upi') upiToday += tx.amountPaid;
+        else cashToday += tx.amountPaid;
       } else if (tx.type === 'payment') {
-        collectedToday += tx.amountPaid;
+        if (tx.paymentMode === 'upi') upiToday += tx.amountPaid;
+        else cashToday += tx.amountPaid;
       }
     }
 
@@ -66,7 +72,9 @@ export function DashboardView({
     return {
       todayTx,
       todaySales,
-      collectedToday,
+      cashToday,
+      upiToday,
+      collectedToday: cashToday + upiToday,
       totalPending,
       pendingCustomers,
     };
@@ -96,7 +104,7 @@ export function DashboardView({
   async function handleSeedSample() {
     setSeeding(true);
     try {
-      await seedSampleDataOnce(station);
+      await actions.seedSample();
     } finally {
       setSeeding(false);
     }
@@ -150,8 +158,8 @@ export function DashboardView({
           <p className="mt-2 text-3xl font-extrabold font-num text-emerald-700">
             {formatRupees(metrics.collectedToday)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {t.cash} · {t.upi}
+          <p className="mt-1 text-xs font-num text-slate-500">
+            {t.cash} {formatRupees(metrics.cashToday)} · {t.upi} {formatRupees(metrics.upiToday)}
           </p>
         </div>
 
@@ -231,7 +239,6 @@ export function DashboardView({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Petrol Tank */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -272,7 +279,6 @@ export function DashboardView({
             </div>
           </div>
 
-          {/* Diesel Tank */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -317,7 +323,6 @@ export function DashboardView({
 
       {/* Two-column Activity & Pending Customers */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Top Pending Customers */}
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900">{t.topPendingCustomers}</h2>
@@ -358,7 +363,6 @@ export function DashboardView({
           )}
         </div>
 
-        {/* Today's Recent Entries */}
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900">{t.recentToday}</h2>
@@ -421,35 +425,37 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Owner Section: Staff Join Code + Optional One-Time Sample Data */}
+      {/* Owner Section: Staff Join Code (Cloud) + Optional Sample Data */}
       {role === 'owner' && (
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-slate-900">{t.bunkCodeTitle}</p>
-              <p className="text-xs text-slate-500 mt-0.5">{t.shareWithStaff}</p>
-              <p className="mt-2 text-2xl font-extrabold font-num tracking-widest text-[#0B5ED7]">
-                {station.inviteCode}
-              </p>
+          {!isLocalMode && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900">{t.bunkCodeTitle}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{t.shareWithStaff}</p>
+                <p className="mt-2 text-2xl font-extrabold font-num tracking-widest text-[#0B5ED7]">
+                  {station.inviteCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopyCode()}
+                className="min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0"
+              >
+                {copiedCode ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-700" />
+                    <span>{t.copied}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    <span>{t.copyCode}</span>
+                  </>
+                )}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void handleCopyCode()}
-              className="min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0"
-            >
-              {copiedCode ? (
-                <>
-                  <Check className="w-4 h-4 text-emerald-700" />
-                  <span>{t.copied}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  <span>{t.copyCode}</span>
-                </>
-              )}
-            </button>
-          </div>
+          )}
 
           {!station.seededSample && customers.length === 0 && (
             <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-4">

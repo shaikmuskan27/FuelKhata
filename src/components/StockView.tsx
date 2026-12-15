@@ -1,33 +1,48 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   Droplets,
   Fuel,
+  Gauge,
+  KeyRound,
   Settings2,
   Trash2,
   Truck,
   Users,
 } from 'lucide-react';
 import { formatLitres, formatRupees, getTodayISO, type Translations } from '../i18n';
-import {
-  addTankerStock,
-  removeStaffMember,
-  updateStationSettings,
-} from '../services/bunkService';
-import type { FuelType, Station, StationMember, StockLog, UserRole } from '../types';
+import { getSavedOwnerPin, saveOwnerPin } from '../services/localBunkStore';
+import type {
+  BunkActions,
+  FuelType,
+  Station,
+  StationMember,
+  StockLog,
+  UserRole,
+} from '../types';
 
 interface Props {
   station: Station;
   role: UserRole;
+  isLocalMode: boolean;
   stockLogs: StockLog[];
   members: StationMember[];
+  actions: BunkActions;
   t: Translations;
 }
 
 const TANKER_PRESETS = [2000, 4000, 6000, 12000];
 
-export function StockView({ station, role, stockLogs, members, t }: Props) {
+export function StockView({
+  station,
+  role,
+  isLocalMode,
+  stockLogs,
+  members,
+  actions,
+  t,
+}: Props) {
   // Tanker arrival form
   const [fuelType, setFuelType] = useState<FuelType>('petrol');
   const [litresStr, setLitresStr] = useState('');
@@ -37,6 +52,17 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
   const [savingStock, setSavingStock] = useState(false);
   const [stockMsg, setStockMsg] = useState('');
 
+  // Confirm void tanker log
+  const [confirmVoidLogId, setConfirmVoidLogId] = useState<string | null>(null);
+  const [voidingLogId, setVoidingLogId] = useState<string | null>(null);
+
+  // Owner Dip Calibration
+  const [dipOpen, setDipOpen] = useState(false);
+  const [dipPetrol, setDipPetrol] = useState(String(station.petrolStock));
+  const [dipDiesel, setDipDiesel] = useState(String(station.dieselStock));
+  const [savingDip, setSavingDip] = useState(false);
+  const [dipMsg, setDipMsg] = useState('');
+
   // Owner settings form
   const [name, setName] = useState(station.name);
   const [petrolRate, setPetrolRate] = useState(String(station.petrolRate));
@@ -44,8 +70,20 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
   const [petrolCap, setPetrolCap] = useState(String(station.petrolCapacity));
   const [dieselCap, setDieselCap] = useState(String(station.dieselCapacity));
   const [lowThreshold, setLowThreshold] = useState(String(station.lowStockThreshold));
+  const [ownerPin, setOwnerPin] = useState(getSavedOwnerPin());
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsMsg, setSettingsMsg] = useState('');
+
+  useEffect(() => {
+    setName(station.name);
+    setPetrolRate(String(station.petrolRate));
+    setDieselRate(String(station.dieselRate));
+    setPetrolCap(String(station.petrolCapacity));
+    setDieselCap(String(station.dieselCapacity));
+    setLowThreshold(String(station.lowStockThreshold));
+    setDipPetrol(String(station.petrolStock));
+    setDipDiesel(String(station.dieselStock));
+  }, [station]);
 
   const petrolLow = station.petrolStock <= station.lowStockThreshold;
   const dieselLow = station.dieselStock <= station.lowStockThreshold;
@@ -66,8 +104,7 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
     setSavingStock(true);
     setStockMsg('');
     try {
-      await addTankerStock({
-        stationId: station.id,
+      await actions.addTankerStock({
         fuelType,
         litres,
         date,
@@ -84,13 +121,39 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
     }
   }
 
+  async function handleVoidStockLog(log: StockLog) {
+    setVoidingLogId(log.id);
+    try {
+      await actions.voidStockLog(log);
+      setConfirmVoidLogId(null);
+    } finally {
+      setVoidingLogId(null);
+    }
+  }
+
+  async function handleSaveDip(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingDip(true);
+    setDipMsg('');
+    try {
+      await actions.calibrateStock({
+        petrolStock: Math.max(0, parseFloat(dipPetrol) || 0),
+        dieselStock: Math.max(0, parseFloat(dipDiesel) || 0),
+      });
+      setDipMsg('Tank dip stock calibrated!');
+      setDipOpen(false);
+      setTimeout(() => setDipMsg(''), 4000);
+    } finally {
+      setSavingDip(false);
+    }
+  }
+
   async function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
     setSavingSettings(true);
     setSettingsMsg('');
     try {
-      await updateStationSettings({
-        stationId: station.id,
+      await actions.updateSettings({
         name: name.trim() || station.name,
         petrolRate: parseFloat(petrolRate) || station.petrolRate,
         dieselRate: parseFloat(dieselRate) || station.dieselRate,
@@ -98,6 +161,9 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
         dieselCapacity: parseFloat(dieselCap) || 20000,
         lowStockThreshold: parseFloat(lowThreshold) || 2000,
       });
+      if (/^\d{4}$/.test(ownerPin)) {
+        saveOwnerPin(ownerPin);
+      }
       setSettingsMsg(t.settingsSavedMsg);
       setTimeout(() => setSettingsMsg(''), 4000);
     } finally {
@@ -109,7 +175,86 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-extrabold text-slate-900">{t.fuelStockTitle}</h1>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h1 className="text-2xl font-extrabold text-slate-900">{t.fuelStockTitle}</h1>
+        {role === 'owner' && (
+          <button
+            type="button"
+            onClick={() => setDipOpen((v) => !v)}
+            className="min-h-[44px] px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-sm font-bold flex items-center gap-2"
+          >
+            <Gauge className="w-4 h-4 text-[#0B5ED7]" />
+            <span>Calibrate Dip Stock</span>
+          </button>
+        )}
+      </div>
+
+      {dipMsg && (
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 shrink-0" />
+          <span>{dipMsg}</span>
+        </div>
+      )}
+
+      {/* Owner Dip Reading Calibration Box */}
+      {role === 'owner' && dipOpen && (
+        <form
+          onSubmit={handleSaveDip}
+          className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
+        >
+          <h2 className="text-base font-bold text-slate-900">
+            Update Exact Dip Reading (Petrol & Diesel Litres)
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-emerald-800 mb-1">
+                {t.petrol} Stock (L)
+              </label>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                max="10000000"
+                required
+                value={dipPetrol}
+                onChange={(e) => setDipPetrol(e.target.value)}
+                className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 font-num font-bold text-lg"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-amber-800 mb-1">
+                {t.diesel} Stock (L)
+              </label>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                max="10000000"
+                required
+                value={dipDiesel}
+                onChange={(e) => setDipDiesel(e.target.value)}
+                className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 font-num font-bold text-lg"
+              />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={savingDip}
+              className="min-h-[46px] px-5 rounded-xl bg-slate-900 text-white font-bold text-sm"
+            >
+              {savingDip ? t.saving : 'Save Dip Reading'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDipOpen(false)}
+              className="min-h-[46px] px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm"
+            >
+              {t.cancel}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Live Tank Gauges */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -336,27 +481,59 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
           ) : (
             <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
               {stockLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="px-5 py-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-base font-bold text-slate-900">
-                      {log.fuelType === 'petrol' ? t.petrol : t.diesel}
-                      {log.tankerRef ? ` · ${log.tankerRef}` : ''}
-                    </p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {log.date} · {log.createdByName}
-                      {log.notes ? ` · ${log.notes}` : ''}
-                    </p>
+                <div key={log.id} className="px-5 py-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-base font-bold text-slate-900">
+                        {log.fuelType === 'petrol' ? t.petrol : t.diesel}
+                        {log.tankerRef ? ` · ${log.tankerRef}` : ''}
+                      </p>
+                      <p className="text-xs text-slate-500 truncate">
+                        {log.date} · {log.createdByName}
+                        {log.notes ? ` · ${log.notes}` : ''}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-lg font-extrabold font-num shrink-0 ${
+                        log.fuelType === 'petrol' ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      +{formatLitres(log.litres, t.litresShort)}
+                    </span>
                   </div>
-                  <span
-                    className={`text-lg font-extrabold font-num shrink-0 ${
-                      log.fuelType === 'petrol' ? 'text-emerald-700' : 'text-amber-700'
-                    }`}
-                  >
-                    +{formatLitres(log.litres, t.litresShort)}
-                  </span>
+                  {role === 'owner' && (
+                    <div className="flex justify-end">
+                      {confirmVoidLogId === log.id ? (
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="text-red-700 font-semibold">Undo tanker log?</span>
+                          <button
+                            type="button"
+                            disabled={voidingLogId === log.id}
+                            onClick={() => void handleVoidStockLog(log)}
+                            className="min-h-[30px] px-2.5 rounded-lg bg-red-600 text-white font-bold"
+                          >
+                            Undo
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmVoidLogId(null)}
+                            className="min-h-[30px] px-2 rounded-lg border border-slate-300 text-slate-700 font-semibold"
+                          >
+                            {t.cancel}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmVoidLogId(log.id)}
+                          className="text-xs font-semibold text-slate-400 hover:text-red-600 flex items-center gap-1"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Undo</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -364,12 +541,14 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
         </div>
       </div>
 
-      {/* Owner-Only Fuel Rates, Low-Stock Limit & Staff Management */}
+      {/* Owner-Only Fuel Rates, Low-Stock Limit, PIN & Staff Management */}
       {role === 'owner' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             onSubmit={handleSaveSettings}
-            className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-4"
+            className={`${
+              isLocalMode ? 'lg:col-span-12' : 'lg:col-span-7'
+            } bg-white rounded-2xl border border-slate-200 p-5 space-y-4`}
           >
             <div className="flex items-center gap-2.5">
               <Settings2 className="w-5 h-5 text-slate-700" />
@@ -383,18 +562,37 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
               </div>
             )}
 
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                {t.bunkNameLabel}
-              </label>
-              <input
-                type="text"
-                maxLength={100}
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 font-semibold text-slate-900"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                  {t.bunkNameLabel}
+                </label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 font-semibold text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5 flex items-center gap-1">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Owner PIN (4 digits)</span>
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="\d{4}"
+                  maxLength={4}
+                  required
+                  value={ownerPin}
+                  onChange={(e) => setOwnerPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 font-num font-bold tracking-widest text-center text-slate-900"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -487,43 +685,46 @@ export function StockView({ station, role, stockLogs, members, t }: Props) {
             </button>
           </form>
 
-          {/* Staff Team Access */}
-          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-slate-700" />
-                <h2 className="text-base font-bold text-slate-900">{t.staffTeamTitle}</h2>
+          {!isLocalMode && (
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="w-5 h-5 text-slate-700" />
+                  <h2 className="text-base font-bold text-slate-900">{t.staffTeamTitle}</h2>
+                </div>
+                <span className="text-xs font-num font-bold text-[#0B5ED7]">
+                  {station.inviteCode}
+                </span>
               </div>
-              <span className="text-xs font-num font-bold text-[#0B5ED7]">
-                {station.inviteCode}
-              </span>
-            </div>
-            {staffMembers.length === 0 ? (
-              <div className="p-6 text-sm text-slate-500">{t.noStaffYet}</div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {staffMembers.map((m) => (
-                  <div
-                    key={m.uid}
-                    className="px-5 py-3.5 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">{m.displayName}</p>
-                      <p className="text-xs text-slate-500">{t.roleStaff}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void removeStaffMember(station.id, m.uid)}
-                      className="min-h-[40px] px-3 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold flex items-center gap-1.5"
+              {staffMembers.length === 0 ? (
+                <div className="p-6 text-sm text-slate-500">{t.noStaffYet}</div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {staffMembers.map((m) => (
+                    <div
+                      key={m.uid}
+                      className="px-5 py-3.5 flex items-center justify-between gap-3"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{t.removeStaff}</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">
+                          {m.displayName}
+                        </p>
+                        <p className="text-xs text-slate-500">{t.roleStaff}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void actions.removeStaff(m.uid)}
+                        className="min-h-[40px] px-3 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{t.removeStaff}</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -548,6 +548,63 @@ export async function updateStationSettings(params: {
   }
 }
 
+export async function deleteCustomerRecord(
+  stationId: string,
+  customerId: string
+): Promise<void> {
+  const path = `stations/${stationId}/customers/${customerId}`;
+  try {
+    await deleteDoc(doc(db, 'stations', stationId, 'customers', customerId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function voidStockLog(params: {
+  stationId: string;
+  log: { id: string; fuelType: FuelType; litres: number };
+}): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'stations', params.stationId, 'stockLogs', params.log.id));
+  if (params.log.fuelType === 'petrol') {
+    batch.update(doc(db, 'stations', params.stationId), {
+      petrolStock: increment(-params.log.litres),
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    batch.update(doc(db, 'stations', params.stationId), {
+      dieselStock: increment(-params.log.litres),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.DELETE,
+      `stations/${params.stationId}/stockLogs/${params.log.id}`
+    );
+  }
+}
+
+export async function calibrateFuelStock(params: {
+  stationId: string;
+  petrolStock: number;
+  dieselStock: number;
+}): Promise<void> {
+  const path = `stations/${params.stationId}`;
+  try {
+    await updateDoc(doc(db, 'stations', params.stationId), {
+      petrolStock: round2(Math.max(0, Math.min(10000000, params.petrolStock))),
+      dieselStock: round2(Math.max(0, Math.min(10000000, params.dieselStock))),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function removeStaffMember(stationId: string, memberUid: string): Promise<void> {
   const path = `stations/${stationId}/members/${memberUid}`;
   try {

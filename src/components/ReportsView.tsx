@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronRight, Copy, Download } from 'lucide-react';
+import { Check, ChevronRight, Copy, Download, Printer } from 'lucide-react';
 import {
   formatLitres,
   formatRupees,
@@ -30,6 +30,14 @@ interface SummaryTotals {
   paymentsRecovered: number;
   stockPetrolAdded: number;
   stockDieselAdded: number;
+}
+
+function getYesterdayISO(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
 }
 
 function summarize(txs: Transaction[], logs: StockLog[]): SummaryTotals {
@@ -102,6 +110,9 @@ export function ReportsView({
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthISO());
   const [copied, setCopied] = useState(false);
 
+  const todayISO = getTodayISO();
+  const yesterdayISO = getYesterdayISO();
+
   const dailyData = useMemo(() => {
     const txs = transactions.filter((tx) => tx.date === selectedDate);
     const logs = stockLogs.filter((l) => l.date === selectedDate);
@@ -113,7 +124,14 @@ export function ReportsView({
     const logs = stockLogs.filter((l) => l.date.startsWith(selectedMonth));
     const byDayMap = new Map<
       string,
-      { date: string; count: number; petrolL: number; dieselL: number; sales: number; collected: number }
+      {
+        date: string;
+        count: number;
+        petrolL: number;
+        dieselL: number;
+        sales: number;
+        collected: number;
+      }
     >();
 
     for (const tx of txs) {
@@ -251,11 +269,11 @@ export function ReportsView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold text-slate-900">{t.reportsTitle}</h1>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => void handleCopySummary()}
-            className="min-h-[44px] px-4 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-sm flex items-center gap-2 whitespace-nowrap"
+            className="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-sm flex items-center gap-2 whitespace-nowrap"
           >
             {copied ? (
               <>
@@ -268,6 +286,15 @@ export function ReportsView({
                 <span>{t.copySummary}</span>
               </>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-sm flex items-center gap-2 whitespace-nowrap"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print</span>
           </button>
 
           <button
@@ -306,11 +333,39 @@ export function ReportsView({
       {/* Daily or Monthly Summary View */}
       {(subTab === 'daily' || subTab === 'monthly') && (
         <div className="space-y-5">
-          {/* Date / Month Picker */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <label className="text-sm font-bold text-slate-700">
-              {subTab === 'daily' ? t.selectDate : t.selectMonth}
-            </label>
+            <div className="flex items-center gap-2 flex-wrap">
+              <label className="text-sm font-bold text-slate-700 mr-2">
+                {subTab === 'daily' ? t.selectDate : t.selectMonth}
+              </label>
+              {subTab === 'daily' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(todayISO)}
+                    className={`min-h-[36px] px-3 rounded-lg text-xs font-bold border ${
+                      selectedDate === todayISO
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(yesterdayISO)}
+                    className={`min-h-[36px] px-3 rounded-lg text-xs font-bold border ${
+                      selectedDate === yesterdayISO
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    Yesterday
+                  </button>
+                </>
+              )}
+            </div>
+
             {subTab === 'daily' ? (
               <input
                 type="date"
@@ -328,7 +383,6 @@ export function ReportsView({
             )}
           </div>
 
-          {/* Metrics Grid */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-white rounded-2xl border border-slate-200 p-4">
               <p className="text-xs font-semibold text-slate-500">{t.totalAmount}</p>
@@ -396,7 +450,6 @@ export function ReportsView({
             </div>
           </div>
 
-          {/* Daily Transactions List OR Monthly Day-by-Day Table */}
           {subTab === 'daily' ? (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">

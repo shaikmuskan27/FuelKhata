@@ -1,33 +1,56 @@
 import React, { useState } from 'react';
 import { signInWithPopup, signOut, type User } from 'firebase/auth';
-import { Building2, Fuel, KeyRound, LogOut, ShieldCheck, Users } from 'lucide-react';
-import { auth, googleProvider } from '../firebase';
+import {
+  Building2,
+  Fuel,
+  KeyRound,
+  LogOut,
+  ShieldCheck,
+  Smartphone,
+  Users,
+} from 'lucide-react';
+import { auth, googleProvider, isFirebaseConfigured } from '../firebase';
 import type { Translations } from '../i18n';
 import { createStationAsOwner, joinStationWithCode } from '../services/bunkService';
-import type { Language } from '../types';
+import type { Language, UserRole } from '../types';
 import { LanguageToggle } from './LanguageToggle';
 
 interface Props {
   user: User | null;
+  hasExistingLocal: boolean;
   lang: Language;
   t: Translations;
   onLangChange: (lang: Language) => void;
   onStationReady: (stationId: string) => void;
+  onStartLocal: (params: {
+    mode: 'resume' | 'create';
+    role: UserRole;
+    bunkName?: string;
+    petrolRate?: number;
+    dieselRate?: number;
+    petrolStock?: number;
+    dieselStock?: number;
+    staffName?: string;
+  }) => void;
 }
 
 export function LoginAndSetup({
   user,
+  hasExistingLocal,
   lang,
   t,
   onLangChange,
   onStationReady,
+  onStartLocal,
 }: Props) {
   const [selectedMode, setSelectedMode] = useState<'owner' | 'staff'>('owner');
+  const [localSetupOpen, setLocalSetupOpen] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // Owner setup form state
+  // Setup form state (shared by Cloud Owner Setup & Local Quick Setup)
   const [bunkName, setBunkName] = useState('');
+  const [staffName, setStaffName] = useState('');
   const [petrolRate, setPetrolRate] = useState('107.40');
   const [dieselRate, setDieselRate] = useState('95.65');
   const [petrolStock, setPetrolStock] = useState('8000');
@@ -41,32 +64,34 @@ export function LoginAndSetup({
   async function handleGoogleLogin(mode: 'owner' | 'staff') {
     setSelectedMode(mode);
     setAuthError('');
+    if (!isFirebaseConfigured || !auth) {
+      setLocalSetupOpen(true);
+      return;
+    }
     setAuthLoading(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in cancelled or failed.';
-      setAuthError(msg);
+      const msg = err instanceof Error ? err.message : 'Google Sign-In unavailable.';
+      setAuthError(
+        `${msg} — You can also use Instant Device Mode below to start right away.`
+      );
     } finally {
       setAuthLoading(false);
     }
   }
 
-  async function handleCreateBunk(e: React.FormEvent) {
+  async function handleCreateCloudBunk(e: React.FormEvent) {
     e.preventDefault();
     setFormError('');
     setSubmitting(true);
     try {
-      const pRate = parseFloat(petrolRate) || 107.4;
-      const dRate = parseFloat(dieselRate) || 95.65;
-      const pStock = parseFloat(petrolStock) || 0;
-      const dStock = parseFloat(dieselStock) || 0;
       const stationId = await createStationAsOwner({
         name: bunkName.trim() || 'Sri Lakshmi Fuel Station',
-        petrolRate: pRate,
-        dieselRate: dRate,
-        petrolStock: pStock,
-        dieselStock: dStock,
+        petrolRate: parseFloat(petrolRate) || 107.4,
+        dieselRate: parseFloat(dieselRate) || 95.65,
+        petrolStock: parseFloat(petrolStock) || 0,
+        dieselStock: parseFloat(dieselStock) || 0,
         language: lang,
       });
       onStationReady(stationId);
@@ -77,7 +102,7 @@ export function LoginAndSetup({
     }
   }
 
-  async function handleJoinBunk(e: React.FormEvent) {
+  async function handleJoinCloudBunk(e: React.FormEvent) {
     e.preventDefault();
     setFormError('');
     setSubmitting(true);
@@ -98,6 +123,20 @@ export function LoginAndSetup({
     }
   }
 
+  function handleStartLocalSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    onStartLocal({
+      mode: 'create',
+      role: selectedMode,
+      bunkName: bunkName.trim() || 'Sri Lakshmi Fuel Station',
+      petrolRate: parseFloat(petrolRate) || 107.4,
+      dieselRate: parseFloat(dieselRate) || 95.65,
+      petrolStock: parseFloat(petrolStock) || 8000,
+      dieselStock: parseFloat(dieselStock) || 10000,
+      staffName: staffName.trim() || (selectedMode === 'owner' ? 'Owner' : 'Pump Staff'),
+    });
+  }
+
   return (
     <div className="min-h-screen bg-[#F6F7F9] flex flex-col">
       {/* Top Bar */}
@@ -112,7 +151,7 @@ export function LoginAndSetup({
         </div>
         <div className="flex items-center gap-3">
           <LanguageToggle lang={lang} onChange={onLangChange} />
-          {user && (
+          {user && auth && (
             <button
               type="button"
               onClick={() => void signOut(auth)}
@@ -126,8 +165,8 @@ export function LoginAndSetup({
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        {!user ? (
-          /* Step 1: Not Signed In — Choose Owner or Staff Login */
+        {!user && !localSetupOpen ? (
+          /* Step 1: Not Signed In — Owner/Staff Google Cloud Login OR Instant Local Device Mode */
           <div className="w-full max-w-3xl space-y-6">
             <div className="text-center space-y-2 max-w-xl mx-auto">
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance]">
@@ -154,14 +193,43 @@ export function LoginAndSetup({
                     {t.ownerDesc}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={authLoading}
-                  onClick={() => void handleGoogleLogin('owner')}
-                  className="w-full min-h-[56px] px-6 py-3.5 rounded-2xl bg-[#0B5ED7] hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-base transition-all disabled:opacity-60 flex items-center justify-center gap-2"
-                >
-                  <span>{authLoading && selectedMode === 'owner' ? t.loading : t.continueWithGoogle}</span>
-                </button>
+                <div className="space-y-2.5">
+                  {isFirebaseConfigured && (
+                    <button
+                      type="button"
+                      disabled={authLoading}
+                      onClick={() => void handleGoogleLogin('owner')}
+                      className="w-full min-h-[54px] px-6 py-3 rounded-2xl bg-[#0B5ED7] hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-base transition-all disabled:opacity-60"
+                    >
+                      {authLoading && selectedMode === 'owner'
+                        ? t.loading
+                        : t.continueWithGoogle}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (hasExistingLocal) {
+                        onStartLocal({ mode: 'resume', role: 'owner' });
+                      } else {
+                        setSelectedMode('owner');
+                        setLocalSetupOpen(true);
+                      }
+                    }}
+                    className={`w-full min-h-[48px] px-5 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+                      isFirebaseConfigured
+                        ? 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                        : 'bg-[#0B5ED7] hover:bg-blue-700 text-white'
+                    }`}
+                  >
+                    <Smartphone className="w-4 h-4 shrink-0" />
+                    <span>
+                      {hasExistingLocal
+                        ? 'Open Saved Bunk (Owner)'
+                        : 'Quick Start on This Device (No Google)'}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               {/* Staff Login Card */}
@@ -175,28 +243,185 @@ export function LoginAndSetup({
                     {t.staffDesc}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={authLoading}
-                  onClick={() => void handleGoogleLogin('staff')}
-                  className="w-full min-h-[56px] px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-base transition-all disabled:opacity-60 flex items-center justify-center gap-2"
-                >
-                  <span>{authLoading && selectedMode === 'staff' ? t.loading : t.continueWithGoogle}</span>
-                </button>
+                <div className="space-y-2.5">
+                  {isFirebaseConfigured && (
+                    <button
+                      type="button"
+                      disabled={authLoading}
+                      onClick={() => void handleGoogleLogin('staff')}
+                      className="w-full min-h-[54px] px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-base transition-all disabled:opacity-60"
+                    >
+                      {authLoading && selectedMode === 'staff'
+                        ? t.loading
+                        : t.continueWithGoogle}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (hasExistingLocal) {
+                        onStartLocal({ mode: 'resume', role: 'staff' });
+                      } else {
+                        setSelectedMode('staff');
+                        setLocalSetupOpen(true);
+                      }
+                    }}
+                    className={`w-full min-h-[48px] px-5 py-2.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+                      isFirebaseConfigured
+                        ? 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    }`}
+                  >
+                    <Smartphone className="w-4 h-4 shrink-0" />
+                    <span>
+                      {hasExistingLocal
+                        ? 'Open Saved Bunk (Staff)'
+                        : 'Quick Start as Staff (This Device)'}
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
+        ) : localSetupOpen && !user ? (
+          /* Local Device Setup Form */
+          <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-emerald-700">
+                  Saved Permanently on This Device
+                </p>
+                <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
+                  {t.setupWelcome}
+                </h1>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLocalSetupOpen(false)}
+                className="min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                {t.cancel}
+              </button>
+            </div>
+
+            <form onSubmit={handleStartLocalSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                  {t.bunkNameLabel}
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={bunkName}
+                  onChange={(e) => setBunkName(e.target.value)}
+                  placeholder={t.bunkNamePlaceholder}
+                  className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Your Name ({selectedMode === 'owner' ? t.roleOwner : t.roleStaff})
+                </label>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={staffName}
+                  onChange={(e) => setStaffName(e.target.value)}
+                  placeholder={selectedMode === 'owner' ? 'e.g. Rajesh (Owner)' : 'e.g. Raju (Staff)'}
+                  className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-semibold text-emerald-800 mb-1.5">
+                    {t.petrolRateLabel}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    max="999"
+                    required
+                    value={petrolRate}
+                    onChange={(e) => setPetrolRate(e.target.value)}
+                    className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 font-num font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-amber-800 mb-1.5">
+                    {t.dieselRateLabel}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    max="999"
+                    required
+                    value={dieselRate}
+                    onChange={(e) => setDieselRate(e.target.value)}
+                    className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 font-num font-bold text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                    {t.startingPetrolLabel}
+                  </label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    max="500000"
+                    required
+                    value={petrolStock}
+                    onChange={(e) => setPetrolStock(e.target.value)}
+                    className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 font-num font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                    {t.startingDieselLabel}
+                  </label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="0"
+                    max="500000"
+                    required
+                    value={dieselStock}
+                    onChange={(e) => setDieselStock(e.target.value)}
+                    className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 font-num font-semibold"
+                  />
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-500">
+                Default Owner PIN to switch between Staff & Owner mode is <strong className="font-num text-slate-800">1234</strong> (changeable in Stock Settings).
+              </p>
+
+              <button
+                type="submit"
+                className="w-full min-h-[56px] rounded-2xl bg-[#0B5ED7] hover:bg-blue-700 text-white font-bold text-lg transition-all"
+              >
+                {t.createBunkBtn}
+              </button>
+            </form>
+          </div>
         ) : (
-          /* Step 2: Signed In — Create New Bunk (Owner) OR Join Existing Bunk (Staff) */
+          /* Step 2: Signed In with Google — Create Cloud Bunk (Owner) OR Join Existing Bunk (Staff) */
           <div className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-6">
             <div className="space-y-1">
               <p className="text-sm font-medium text-slate-500">
-                {user.displayName || user.email}
+                {user?.displayName || user?.email}
               </p>
               <h1 className="text-2xl font-extrabold text-slate-900">{t.setupWelcome}</h1>
             </div>
 
-            {/* Role Toggle Tabs */}
             <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-slate-100 rounded-2xl">
               <button
                 type="button"
@@ -237,7 +462,7 @@ export function LoginAndSetup({
             )}
 
             {selectedMode === 'owner' ? (
-              <form onSubmit={handleCreateBunk} className="space-y-4">
+              <form onSubmit={handleCreateCloudBunk} className="space-y-4">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                     {t.bunkNameLabel}
@@ -249,7 +474,7 @@ export function LoginAndSetup({
                     value={bunkName}
                     onChange={(e) => setBunkName(e.target.value)}
                     placeholder={t.bunkNamePlaceholder}
-                    className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#0B5ED7] focus:border-[#0B5ED7]"
+                    className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
                   />
                 </div>
 
@@ -266,7 +491,7 @@ export function LoginAndSetup({
                       required
                       value={petrolRate}
                       onChange={(e) => setPetrolRate(e.target.value)}
-                      className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-num font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-num font-bold"
                     />
                   </div>
                   <div>
@@ -281,7 +506,7 @@ export function LoginAndSetup({
                       required
                       value={dieselRate}
                       onChange={(e) => setDieselRate(e.target.value)}
-                      className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-num font-bold focus:outline-none focus:ring-2 focus:ring-amber-600"
+                      className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-num font-bold"
                     />
                   </div>
                 </div>
@@ -299,7 +524,7 @@ export function LoginAndSetup({
                       required
                       value={petrolStock}
                       onChange={(e) => setPetrolStock(e.target.value)}
-                      className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-num font-semibold focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                      className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-num font-semibold"
                     />
                   </div>
                   <div>
@@ -314,7 +539,7 @@ export function LoginAndSetup({
                       required
                       value={dieselStock}
                       onChange={(e) => setDieselStock(e.target.value)}
-                      className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-num font-semibold focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                      className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-num font-semibold"
                     />
                   </div>
                 </div>
@@ -328,7 +553,7 @@ export function LoginAndSetup({
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleJoinBunk} className="space-y-4">
+              <form onSubmit={handleJoinCloudBunk} className="space-y-4">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                     {t.enterBunkCodeLabel}

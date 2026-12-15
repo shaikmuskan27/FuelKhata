@@ -2,9 +2,12 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Banknote,
+  Check,
   CheckCircle2,
   ChevronRight,
+  Copy,
   Edit3,
+  Phone,
   PlusCircle,
   Search,
   Smartphone,
@@ -14,13 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatLitres, formatRupees, getTodayISO, type Translations } from '../i18n';
-import {
-  addCustomer,
-  recordCreditPayment,
-  updateCustomerDetails,
-  voidTransaction,
-} from '../services/bunkService';
-import type { Customer, Station, Transaction, UserRole } from '../types';
+import type { BunkActions, Customer, Station, Transaction, UserRole } from '../types';
 
 interface Props {
   station: Station;
@@ -28,6 +25,7 @@ interface Props {
   customers: Customer[];
   transactions: Transaction[];
   selectedCustomerId: string | null;
+  actions: BunkActions;
   t: Translations;
   onSelectCustomer: (customerId: string | null) => void;
   onNewEntryForCustomer: (customerId: string) => void;
@@ -39,6 +37,7 @@ export function CustomersView({
   customers,
   transactions,
   selectedCustomerId,
+  actions,
   t,
   onSelectCustomer,
   onNewEntryForCustomer,
@@ -59,6 +58,8 @@ export function CustomersView({
   const [editPhone, setEditPhone] = useState('');
   const [editVehicle, setEditVehicle] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmDeleteCust, setConfirmDeleteCust] = useState(false);
+  const [deletingCust, setDeletingCust] = useState(false);
 
   // Receive Payment modal
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -68,6 +69,7 @@ export function CustomersView({
   const [payNotes, setPayNotes] = useState('');
   const [savingPayment, setSavingPayment] = useState(false);
   const [paymentToast, setPaymentToast] = useState('');
+  const [copiedReminder, setCopiedReminder] = useState(false);
 
   // Confirm void transaction inline
   const [confirmVoidId, setConfirmVoidId] = useState<string | null>(null);
@@ -109,8 +111,7 @@ export function CustomersView({
     if (!newName.trim()) return;
     setAdding(true);
     try {
-      const created = await addCustomer({
-        stationId: station.id,
+      const created = await actions.addCustomer({
         name: newName,
         phone: newPhone,
         vehicleNo: newVehicle,
@@ -129,6 +130,7 @@ export function CustomersView({
     setEditName(c.name);
     setEditPhone(c.phone);
     setEditVehicle(c.vehicleNo);
+    setConfirmDeleteCust(false);
     setEditingCustomer(true);
   }
 
@@ -137,8 +139,7 @@ export function CustomersView({
     if (!selectedCustomer || !editName.trim()) return;
     setSavingEdit(true);
     try {
-      await updateCustomerDetails({
-        stationId: station.id,
+      await actions.updateCustomer({
         customerId: selectedCustomer.id,
         name: editName,
         phone: editPhone,
@@ -147,6 +148,19 @@ export function CustomersView({
       setEditingCustomer(false);
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function handleDeleteCustomer() {
+    if (!selectedCustomer || selectedCustomer.pendingBalance !== 0) return;
+    setDeletingCust(true);
+    try {
+      await actions.deleteCustomer(selectedCustomer.id);
+      setEditingCustomer(false);
+      setConfirmDeleteCust(false);
+      onSelectCustomer(null);
+    } finally {
+      setDeletingCust(false);
     }
   }
 
@@ -166,8 +180,7 @@ export function CustomersView({
 
     setSavingPayment(true);
     try {
-      await recordCreditPayment({
-        stationId: station.id,
+      await actions.recordPayment({
         customer: selectedCustomer,
         amountPaid: amt,
         paymentMode: payMode,
@@ -182,10 +195,28 @@ export function CustomersView({
     }
   }
 
+  async function handleCopyReminder(c: Customer) {
+    const text = [
+      `${station.name} — Credit Balance Reminder`,
+      `Customer: ${c.name}${c.vehicleNo ? ` (${c.vehicleNo})` : ''}`,
+      `Total Billed: ${formatRupees(c.totalBilled)}`,
+      `Total Paid: ${formatRupees(c.totalPaid)}`,
+      `Pending Balance: ${formatRupees(c.pendingBalance)}`,
+      `Date: ${getTodayISO()}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedReminder(true);
+      setTimeout(() => setCopiedReminder(false), 2000);
+    } catch {
+      setCopiedReminder(false);
+    }
+  }
+
   async function handleVoidTx(tx: Transaction) {
     setVoidingId(tx.id);
     try {
-      await voidTransaction({ stationId: station.id, tx });
+      await actions.voidTransaction(tx);
       setConfirmVoidId(null);
     } finally {
       setVoidingId(null);
@@ -196,7 +227,7 @@ export function CustomersView({
   if (selectedCustomer) {
     return (
       <div className="space-y-5">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => {
@@ -210,14 +241,37 @@ export function CustomersView({
             <span>{t.backToCustomers}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => startEditCustomer(selectedCustomer)}
-            className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5"
-          >
-            <Edit3 className="w-4 h-4" />
-            <span>{t.editCustomer}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {selectedCustomer.phone && (
+              <a
+                href={`tel:${selectedCustomer.phone}`}
+                className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5"
+              >
+                <Phone className="w-4 h-4 text-emerald-700" />
+                <span>Call</span>
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleCopyReminder(selectedCustomer)}
+              className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5"
+            >
+              {copiedReminder ? (
+                <Check className="w-4 h-4 text-emerald-700" />
+              ) : (
+                <Copy className="w-4 h-4" />
+              )}
+              <span>{copiedReminder ? t.copied : 'Reminder'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => startEditCustomer(selectedCustomer)}
+              className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5"
+            >
+              <Edit3 className="w-4 h-4" />
+              <span className="hidden sm:inline">{t.editCustomer}</span>
+            </button>
+          </div>
         </div>
 
         {paymentToast && (
@@ -270,21 +324,56 @@ export function CustomersView({
                 className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 uppercase"
               />
             </div>
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={savingEdit}
-                className="flex-1 min-h-[48px] rounded-xl bg-slate-900 text-white font-bold text-sm"
-              >
-                {savingEdit ? t.saving : t.saveCustomer}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingCustomer(false)}
-                className="min-h-[48px] px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm"
-              >
-                {t.cancel}
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="min-h-[46px] px-5 rounded-xl bg-slate-900 text-white font-bold text-sm"
+                >
+                  {savingEdit ? t.saving : t.saveCustomer}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingCustomer(false)}
+                  className="min-h-[46px] px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm"
+                >
+                  {t.cancel}
+                </button>
+              </div>
+
+              {role === 'owner' && selectedCustomer.pendingBalance === 0 && (
+                <div>
+                  {confirmDeleteCust ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={deletingCust}
+                        onClick={() => void handleDeleteCustomer()}
+                        className="min-h-[40px] px-3 rounded-xl bg-red-600 text-white text-xs font-bold"
+                      >
+                        Confirm Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteCust(false)}
+                        className="min-h-[40px] px-3 rounded-xl border border-slate-300 text-xs font-semibold"
+                      >
+                        {t.cancel}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteCust(true)}
+                      className="min-h-[40px] px-3 rounded-xl text-red-600 hover:bg-red-50 text-xs font-bold flex items-center gap-1"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Delete Customer</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </form>
         )}
@@ -329,7 +418,6 @@ export function CustomersView({
             </div>
           </div>
 
-          {/* Big Primary Action Buttons */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <button
               type="button"
@@ -498,7 +586,7 @@ export function CustomersView({
                           ? `${tx.fuelType === 'petrol' ? t.petrol : t.diesel} · ${formatLitres(
                               tx.litres,
                               t.litresShort
-                            )}`
+                            )} @ ${formatRupees(tx.rate)}`
                           : t.paymentReceivedLabel}
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -597,7 +685,6 @@ export function CustomersView({
         </button>
       </div>
 
-      {/* Add Customer Inline Form */}
       {showAddForm && (
         <form
           onSubmit={handleAddCustomer}
@@ -660,7 +747,6 @@ export function CustomersView({
         </form>
       )}
 
-      {/* Search & Filter Bar */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="flex-1 relative">
           <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -702,7 +788,6 @@ export function CustomersView({
         </div>
       </div>
 
-      {/* Customer List */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
         {filteredCustomers.length === 0 ? (
           <div className="p-10 text-center space-y-3">

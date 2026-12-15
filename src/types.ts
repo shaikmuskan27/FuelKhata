@@ -84,3 +84,57 @@ export interface StockLog {
   createdByName: string;
   createdAt: Timestamp | null;
 }
+
+export interface BunkActions {
+  addCustomer: (params: {
+    name: string;
+    phone: string;
+    vehicleNo: string;
+  }) => Promise<Customer>;
+  updateCustomer: (params: {
+    customerId: string;
+    name: string;
+    phone: string;
+    vehicleNo: string;
+  }) => Promise<void>;
+  deleteCustomer: (customerId: string) => Promise<void>;
+  recordSale: (params: {
+    customer: Customer;
+    fuelType: FuelType;
+    litres: number;
+    rate: number;
+    totalAmount: number;
+    amountPaid: number;
+    paymentMode: PaymentMode;
+    date: string;
+    notes: string;
+  }) => Promise<void>;
+  recordPayment: (params: {
+    customer: Customer;
+    amountPaid: number;
+    paymentMode: 'cash' | 'upi';
+    date: string;
+    notes: string;
+  }) => Promise<void>;
+  voidTransaction: (tx: Transaction) => Promise<void>;
+  addTankerStock: (params: {
+    fuelType: FuelType;
+    litres: number;
+    date: string;
+    tankerRef: string;
+    notes: string;
+  }) => Promise<void>;
+  voidStockLog: (log: StockLog) => Promise<void>;
+  calibrateStock: (params: { petrolStock: number; dieselStock: number }) => Promise<void>;
+  updateSettings: (params: {
+    name: string;
+    petrolRate: number;
+    dieselRate: number;
+    petrolCapacity: number;
+    dieselCapacity: number;
+    lowStockThreshold: number;
+  }) => Promise<void>;
+  removeStaff: (memberUid: string) => Promise<void>;
+  seedSample: () => Promise<void>;
+}
+
