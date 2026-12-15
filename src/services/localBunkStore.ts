@@ -432,17 +432,17 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
     yd.getDate()
   ).padStart(2, '0')}`;
 
-  const pRate = ws.station.petrolRate || 107.4;
-  const dRate = ws.station.dieselRate || 95.65;
+  const pRate = ws.station.petrolRate || 102.86;
+  const dRate = ws.station.dieselRate || 88.94;
   const d1 = round2(120 * dRate);
   const d2 = round2(50 * pRate);
   const d3 = round2(80 * dRate);
 
   const c1: Customer = {
     id: makeId('cust'),
-    name: 'Ramesh Transport',
-    phone: '9848011223',
-    vehicleNo: 'TS09UC4421',
+    name: 'Manjunath Transport',
+    phone: '9845011223',
+    vehicleNo: 'KA01AG4421',
     totalBilled: d1,
     totalPaid: 4000,
     pendingBalance: round2(d1 - 4000),
@@ -452,9 +452,9 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
   };
   const c2: Customer = {
     id: makeId('cust'),
-    name: 'Srinivas Reddy (Tractors)',
-    phone: '9000123456',
-    vehicleNo: 'AP28TR1180',
+    name: 'Ramesh Gowda (Tractors)',
+    phone: '9900123456',
+    vehicleNo: 'KA51TR1180',
     totalBilled: d2,
     totalPaid: d2,
     pendingBalance: 0,
@@ -464,9 +464,9 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
   };
   const c3: Customer = {
     id: makeId('cust'),
-    name: 'Sai Balaji Logistics',
-    phone: '9701299887',
-    vehicleNo: 'TS07EJ9002',
+    name: 'Nandi Logistics',
+    phone: '9741299887',
+    vehicleNo: 'KA03EJ9002',
     totalBilled: d3,
     totalPaid: 0,
     pendingBalance: d3,

@@ -24,7 +24,7 @@
         },
         "language": {
           "type": "string",
-          "enum": ["en", "te", "hi"]
+          "enum": ["en", "kn", "hi"]
         },
         "updatedAt": {
           "type": "string",

@@ -74,7 +74,8 @@ import type {
 function loadSavedLang(): Language {
   try {
     const val = localStorage.getItem('fuelkhata_lang');
-    if (val === 'te' || val === 'hi' || val === 'en') return val;
+    if (val === 'kn' || val === 'hi' || val === 'en') return val;
+    if (val === 'te') return 'kn';
   } catch {
     // ignore storage errors
   }
@@ -162,7 +163,7 @@ function FuelKhataApp() {
     setResolvingStation(true);
     try {
       const profile = await getUserProfile(u.uid);
-      if (profile?.language) {
+      if (profile?.language === 'kn' || profile?.language === 'hi' || profile?.language === 'en') {
         setLang(profile.language);
       }
       let targetStationId = profile?.stationId || '';
@@ -380,8 +381,8 @@ function FuelKhataApp() {
     }
     const created = createLocalWorkspace({
       name: params.bunkName || 'Sri Lakshmi Fuel Station',
-      petrolRate: params.petrolRate || 107.4,
-      dieselRate: params.dieselRate || 95.65,
+      petrolRate: params.petrolRate || 102.86,
+      dieselRate: params.dieselRate || 88.94,
       petrolStock: params.petrolStock ?? 8000,
       dieselStock: params.dieselStock ?? 10000,
       role: params.role,

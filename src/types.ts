@@ -1,6 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type Language = 'en' | 'te' | 'hi';
+export type Language = 'en' | 'kn' | 'hi';
 export type UserRole = 'owner' | 'staff';
 export type FuelType = 'petrol' | 'diesel';
 export type TxFuelType = 'petrol' | 'diesel' | 'none';

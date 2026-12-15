@@ -5,10 +5,10 @@ interface Props {
   onChange: (lang: Language) => void;
 }
 
-const OPTIONS: { code: Language; label: string }[] = [
-  { code: 'en', label: 'EN' },
-  { code: 'te', label: 'తె' },
-  { code: 'hi', label: 'हि' },
+const OPTIONS: { code: Language; label: string; title: string }[] = [
+  { code: 'en', label: 'EN', title: 'English' },
+  { code: 'kn', label: 'ಕನ್ನಡ', title: 'Kannada' },
+  { code: 'hi', label: 'हि', title: 'Hindi' },
 ];
 
 export function LanguageToggle({ lang, onChange }: Props) {
@@ -24,6 +24,8 @@ export function LanguageToggle({ lang, onChange }: Props) {
           <button
             key={opt.code}
             type="button"
+            title={opt.title}
+            aria-pressed={active}
             onClick={() => onChange(opt.code)}
             className={`min-h-[36px] min-w-[38px] px-2.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
               active

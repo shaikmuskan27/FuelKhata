@@ -53,8 +53,8 @@ export function LoginAndSetup({
   // Setup form state (shared by Cloud Owner Setup & Local Quick Setup)
   const [bunkName, setBunkName] = useState('');
   const [staffName, setStaffName] = useState('');
-  const [petrolRate, setPetrolRate] = useState('107.40');
-  const [dieselRate, setDieselRate] = useState('95.65');
+  const [petrolRate, setPetrolRate] = useState('102.86');
+  const [dieselRate, setDieselRate] = useState('88.94');
   const [petrolStock, setPetrolStock] = useState('8000');
   const [dieselStock, setDieselStock] = useState('10000');
 
@@ -111,8 +111,8 @@ export function LoginAndSetup({
     try {
       const stationId = await createStationAsOwner({
         name: bunkName.trim() || 'Sri Lakshmi Fuel Station',
-        petrolRate: parseFloat(petrolRate) || 107.4,
-        dieselRate: parseFloat(dieselRate) || 95.65,
+        petrolRate: parseFloat(petrolRate) || 102.86,
+        dieselRate: parseFloat(dieselRate) || 88.94,
         petrolStock: parseFloat(petrolStock) || 0,
         dieselStock: parseFloat(dieselStock) || 0,
         language: lang,
@@ -152,8 +152,8 @@ export function LoginAndSetup({
       mode: 'create',
       role: selectedMode,
       bunkName: bunkName.trim() || 'Sri Lakshmi Fuel Station',
-      petrolRate: parseFloat(petrolRate) || 107.4,
-      dieselRate: parseFloat(dieselRate) || 95.65,
+      petrolRate: parseFloat(petrolRate) || 102.86,
+      dieselRate: parseFloat(dieselRate) || 88.94,
       petrolStock: parseFloat(petrolStock) || 8000,
       dieselStock: parseFloat(dieselStock) || 10000,
       staffName: staffName.trim() || (selectedMode === 'owner' ? 'Owner' : 'Pump Staff'),

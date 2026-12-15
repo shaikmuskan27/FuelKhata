@@ -57,7 +57,7 @@ export function NewEntryView({
   const [inputMode, setInputMode] = useState<'litres' | 'amount'>('litres');
   const [litresStr, setLitresStr] = useState('');
   const [amountInputStr, setAmountInputStr] = useState('');
-  const [rateStr, setRateStr] = useState(String(station.petrolRate || 107.4));
+  const [rateStr, setRateStr] = useState(String(station.petrolRate || 102.86));
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('credit');
   const [amountPaidStr, setAmountPaidStr] = useState('0');
   const [date, setDate] = useState(getTodayISO());
@@ -761,7 +761,7 @@ export function NewEntryView({
                 maxLength={200}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="e.g. Lorry TS09 / Slip #12"
+                placeholder="e.g. Lorry KA01 / Slip #12"
                 className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
               />
             </div>

@@ -627,8 +627,8 @@ export async function seedSampleDataOnce(station: Station): Promise<void> {
   )}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
 
   const actorName = clampString(user.displayName || 'Owner', 80);
-  const pRate = station.petrolRate || 107.4;
-  const dRate = station.dieselRate || 95.6;
+  const pRate = station.petrolRate || 102.86;
+  const dRate = station.dieselRate || 88.94;
 
   const batch = writeBatch(db);
 
@@ -641,9 +641,9 @@ export async function seedSampleDataOnce(station: Station): Promise<void> {
   const d3Total = round2(80 * dRate);
 
   batch.set(doc(db, 'stations', station.id, 'customers', c1Id), {
-    name: 'Ramesh Transport',
-    phone: '9848011223',
-    vehicleNo: 'TS09UC4421',
+    name: 'Manjunath Transport',
+    phone: '9845011223',
+    vehicleNo: 'KA01AG4421',
     totalBilled: d1Total,
     totalPaid: 4000,
     pendingBalance: round2(d1Total - 4000),
@@ -653,9 +653,9 @@ export async function seedSampleDataOnce(station: Station): Promise<void> {
   });
 
   batch.set(doc(db, 'stations', station.id, 'customers', c2Id), {
-    name: 'Srinivas Reddy (Tractors)',
-    phone: '9000123456',
-    vehicleNo: 'AP28TR1180',
+    name: 'Ramesh Gowda (Tractors)',
+    phone: '9900123456',
+    vehicleNo: 'KA51TR1180',
     totalBilled: d2Total,
     totalPaid: d2Total,
     pendingBalance: 0,
@@ -665,9 +665,9 @@ export async function seedSampleDataOnce(station: Station): Promise<void> {
   });
 
   batch.set(doc(db, 'stations', station.id, 'customers', c3Id), {
-    name: 'Sai Balaji Logistics',
-    phone: '9701299887',
-    vehicleNo: 'TS07EJ9002',
+    name: 'Nandi Logistics',
+    phone: '9741299887',
+    vehicleNo: 'KA03EJ9002',
     totalBilled: d3Total,
     totalPaid: 0,
     pendingBalance: d3Total,
@@ -679,7 +679,7 @@ export async function seedSampleDataOnce(station: Station): Promise<void> {
   batch.set(doc(db, 'stations', station.id, 'transactions', generateId('tx')), {
     type: 'sale',
     customerId: c1Id,
-    customerName: 'Ramesh Transport',
+    customerName: 'Manjunath Transport',
     fuelType: 'diesel',
     litres: 120,
     rate: dRate,
@@ -697,7 +697,7 @@ export async function seedSampleDataOnce(station: Station): Promise<void> {
   batch.set(doc(db, 'stations', station.id, 'transactions', generateId('tx')), {
     type: 'sale',
     customerId: c2Id,
-    customerName: 'Srinivas Reddy (Tractors)',
+    customerName: 'Ramesh Gowda (Tractors)',
     fuelType: 'petrol',
     litres: 50,
     rate: pRate,
@@ -715,7 +715,7 @@ export async function seedSampleDataOnce(station: Station): Promise<void> {
   batch.set(doc(db, 'stations', station.id, 'transactions', generateId('tx')), {
     type: 'sale',
     customerId: c3Id,
-    customerName: 'Sai Balaji Logistics',
+    customerName: 'Nandi Logistics',
     fuelType: 'diesel',
     litres: 80,
     rate: dRate,
