@@ -1,0 +1,40 @@
+import type { Language } from '../types';
+
+interface Props {
+  lang: Language;
+  onChange: (lang: Language) => void;
+}
+
+const OPTIONS: { code: Language; label: string }[] = [
+  { code: 'en', label: 'EN' },
+  { code: 'te', label: 'తె' },
+  { code: 'hi', label: 'हि' },
+];
+
+export function LanguageToggle({ lang, onChange }: Props) {
+  return (
+    <div
+      className="inline-flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200"
+      role="group"
+      aria-label="Language selector"
+    >
+      {OPTIONS.map((opt) => {
+        const active = lang === opt.code;
+        return (
+          <button
+            key={opt.code}
+            type="button"
+            onClick={() => onChange(opt.code)}
+            className={`min-h-[36px] min-w-[38px] px-2.5 text-sm font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 ${
+              active
+                ? 'bg-white text-slate-900 shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FuelKhata",
+  "description": "Simple, mobile-friendly petrol bunk ledger to track customer credit, daily sales, payments, and fuel stock.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

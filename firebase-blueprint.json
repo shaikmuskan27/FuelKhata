@@ -1,0 +1,403 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user preference and active station pointer for a signed-in owner or staff member.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "stationId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "te", "hi"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "stationId", "language", "updatedAt"]
+    },
+    "InviteCode": {
+      "title": "InviteCode",
+      "description": "Secret bunk code enabling staff members to join a specific petrol bunk station.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]{6,12}$"
+        },
+        "stationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "stationId", "ownerUid", "active", "createdAt"]
+    },
+    "Station": {
+      "title": "Station",
+      "description": "A petrol bunk workspace storing live fuel stock, selling rates, capacities, and low-stock alert settings.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]{6,12}$"
+        },
+        "petrolRate": {
+          "type": "number"
+        },
+        "dieselRate": {
+          "type": "number"
+        },
+        "petrolStock": {
+          "type": "number"
+        },
+        "dieselStock": {
+          "type": "number"
+        },
+        "petrolCapacity": {
+          "type": "number"
+        },
+        "dieselCapacity": {
+          "type": "number"
+        },
+        "lowStockThreshold": {
+          "type": "number"
+        },
+        "seededSample": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "ownerUid",
+        "inviteCode",
+        "petrolRate",
+        "dieselRate",
+        "petrolStock",
+        "dieselStock",
+        "petrolCapacity",
+        "dieselCapacity",
+        "lowStockThreshold",
+        "seededSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StationMember": {
+      "title": "StationMember",
+      "description": "RBAC membership record granting owner or staff access to a petrol bunk station.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "staff"]
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]{6,12}$"
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "inviteCode", "addedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Credit customer profile and live running totals for a petrol bunk station.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20
+        },
+        "vehicleNo": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "totalBilled": {
+          "type": "number"
+        },
+        "totalPaid": {
+          "type": "number"
+        },
+        "pendingBalance": {
+          "type": "number"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "phone",
+        "vehicleNo",
+        "totalBilled",
+        "totalPaid",
+        "pendingBalance",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Immutable daily fuel sale entry or credit payment receipt linked to a customer.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["sale", "payment"]
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "fuelType": {
+          "type": "string",
+          "enum": ["petrol", "diesel", "none"]
+        },
+        "litres": {
+          "type": "number"
+        },
+        "rate": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "amountPaid": {
+          "type": "number"
+        },
+        "balance": {
+          "type": "number"
+        },
+        "paymentMode": {
+          "type": "string",
+          "enum": ["cash", "upi", "credit"]
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "customerId",
+        "customerName",
+        "fuelType",
+        "litres",
+        "rate",
+        "totalAmount",
+        "amountPaid",
+        "balance",
+        "paymentMode",
+        "date",
+        "notes",
+        "createdBy",
+        "createdByName",
+        "createdAt"
+      ]
+    },
+    "StockLog": {
+      "title": "StockLog",
+      "description": "Immutable tanker fuel arrival log adding litres to station petrol or diesel stock.",
+      "type": "object",
+      "properties": {
+        "fuelType": {
+          "type": "string",
+          "enum": ["petrol", "diesel"]
+        },
+        "litres": {
+          "type": "number"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "tankerRef": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fuelType",
+        "litres",
+        "date",
+        "tankerRef",
+        "notes",
+        "createdBy",
+        "createdByName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and active station reference isolated per authenticated UID."
+    },
+    "/inviteCodes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCode" },
+      "description": "Lookup index for station staff invite codes (get-only, never listable)."
+    },
+    "/stations/{stationId}": {
+      "schema": { "$ref": "#/entities/Station" },
+      "description": "Root petrol bunk station document holding rates, live stock, and thresholds."
+    },
+    "/stations/{stationId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/StationMember" },
+      "description": "Master RBAC membership subcollection defining owner and staff roles."
+    },
+    "/stations/{stationId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory and credit ledger balances for a station."
+    },
+    "/stations/{stationId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Daily fuel sales and credit payment receipts for a station."
+    },
+    "/stations/{stationId}/stockLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StockLog" },
+      "description": "Tanker fuel stock arrival logs for a station."
+    }
+  }
+}

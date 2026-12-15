@@ -1,0 +1,365 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL PRIMITIVES ====================
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'shaikmuskan2712@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCodeId(code) {
+      return code is string && code.size() >= 6 && code.size() <= 12 && code.matches('^[A-Z0-9]{6,12}$');
+    }
+
+    function isStationMember(stationId) {
+      return exists(/databases/$(database)/documents/stations/$(stationId)/members/$(request.auth.uid));
+    }
+
+    function isStationOwner(stationId) {
+      return isStationMember(stationId) &&
+        get(/databases/$(database)/documents/stations/$(stationId)/members/$(request.auth.uid)).data.role == 'owner';
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'stationId', 'language', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'stationId', 'language', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.stationId is string && data.stationId.size() <= 128 && data.stationId.matches('^[a-zA-Z0-9_\\-]*$') &&
+        data.language is string && data.language in ['en', 'te', 'hi'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInviteCode(data) {
+      return data.keys().hasAll(['code', 'stationId', 'ownerUid', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'stationId', 'ownerUid', 'active', 'createdAt']) &&
+        isValidInviteCodeId(data.code) &&
+        isValidId(data.stationId) &&
+        isValidId(data.ownerUid) &&
+        data.active is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStation(data) {
+      return data.keys().hasAll([
+          'name', 'ownerUid', 'inviteCode', 'petrolRate', 'dieselRate',
+          'petrolStock', 'dieselStock', 'petrolCapacity', 'dieselCapacity',
+          'lowStockThreshold', 'seededSample', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'ownerUid', 'inviteCode', 'petrolRate', 'dieselRate',
+          'petrolStock', 'dieselStock', 'petrolCapacity', 'dieselCapacity',
+          'lowStockThreshold', 'seededSample', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        isValidId(data.ownerUid) &&
+        isValidInviteCodeId(data.inviteCode) &&
+        data.petrolRate is number && data.petrolRate >= 0 && data.petrolRate <= 1000 &&
+        data.dieselRate is number && data.dieselRate >= 0 && data.dieselRate <= 1000 &&
+        data.petrolStock is number && data.petrolStock >= -1000000 && data.petrolStock <= 10000000 &&
+        data.dieselStock is number && data.dieselStock >= -1000000 && data.dieselStock <= 10000000 &&
+        data.petrolCapacity is number && data.petrolCapacity >= 1000 && data.petrolCapacity <= 500000 &&
+        data.dieselCapacity is number && data.dieselCapacity >= 1000 && data.dieselCapacity <= 500000 &&
+        data.lowStockThreshold is number && data.lowStockThreshold >= 0 && data.lowStockThreshold <= 100000 &&
+        data.seededSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStationMember(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'inviteCode', 'addedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'inviteCode', 'addedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.role is string && data.role in ['owner', 'staff'] &&
+        isValidInviteCodeId(data.inviteCode) &&
+        data.addedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+          'name', 'phone', 'vehicleNo', 'totalBilled', 'totalPaid',
+          'pendingBalance', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'phone', 'vehicleNo', 'totalBilled', 'totalPaid',
+          'pendingBalance', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.phone is string && data.phone.size() <= 20 &&
+        data.vehicleNo is string && data.vehicleNo.size() <= 30 &&
+        data.totalBilled is number && data.totalBilled >= 0 && data.totalBilled <= 100000000 &&
+        data.totalPaid is number && data.totalPaid >= 0 && data.totalPaid <= 100000000 &&
+        data.pendingBalance is number && data.pendingBalance >= -100000000 && data.pendingBalance <= 100000000 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'type', 'customerId', 'customerName', 'fuelType', 'litres', 'rate',
+          'totalAmount', 'amountPaid', 'balance', 'paymentMode', 'date',
+          'notes', 'createdBy', 'createdByName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'type', 'customerId', 'customerName', 'fuelType', 'litres', 'rate',
+          'totalAmount', 'amountPaid', 'balance', 'paymentMode', 'date',
+          'notes', 'createdBy', 'createdByName', 'createdAt'
+        ]) &&
+        data.type is string && data.type in ['sale', 'payment'] &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.fuelType is string && data.fuelType in ['petrol', 'diesel', 'none'] &&
+        data.litres is number && data.litres >= 0 && data.litres <= 100000 &&
+        data.rate is number && data.rate >= 0 && data.rate <= 1000 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000 &&
+        data.amountPaid is number && data.amountPaid >= 0 && data.amountPaid <= 10000000 &&
+        data.balance is number && data.balance >= 0 && data.balance <= 10000000 &&
+        data.paymentMode is string && data.paymentMode in ['cash', 'upi', 'credit'] &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.notes is string && data.notes.size() <= 200 &&
+        isValidId(data.createdBy) &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80 &&
+        data.createdAt is timestamp &&
+        (
+          (data.type == 'sale' && data.fuelType in ['petrol', 'diesel'] && data.litres > 0 && data.totalAmount > 0) ||
+          (data.type == 'payment' && data.fuelType == 'none' && data.litres == 0 && data.totalAmount == 0 && data.amountPaid > 0 && data.paymentMode in ['cash', 'upi'])
+        );
+    }
+
+    function isValidStockLog(data) {
+      return data.keys().hasAll([
+          'fuelType', 'litres', 'date', 'tankerRef', 'notes',
+          'createdBy', 'createdByName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fuelType', 'litres', 'date', 'tankerRef', 'notes',
+          'createdBy', 'createdByName', 'createdAt'
+        ]) &&
+        data.fuelType is string && data.fuelType in ['petrol', 'diesel'] &&
+        data.litres is number && data.litres > 0 && data.litres <= 500000 &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.tankerRef is string && data.tankerRef.size() <= 60 &&
+        data.notes is string && data.notes.size() <= 200 &&
+        isValidId(data.createdBy) &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isBootstrappedAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'stationId', 'language', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /inviteCodes/{code} {
+      allow get: if isVerifiedUser() && isValidInviteCodeId(code);
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidInviteCodeId(code) &&
+        isValidInviteCode(incoming()) &&
+        incoming().code == code &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        getAfter(/databases/$(database)/documents/stations/$(incoming().stationId)).data.ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() && isValidInviteCodeId(code) &&
+        isValidInviteCode(incoming()) &&
+        (existing().ownerUid == request.auth.uid || isBootstrappedAdmin()) &&
+        incoming().code == existing().code &&
+        incoming().stationId == existing().stationId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['active']);
+      allow delete: if isVerifiedUser() && isValidInviteCodeId(code) &&
+        (existing().ownerUid == request.auth.uid || isBootstrappedAdmin());
+    }
+
+    match /stations/{stationId} {
+      allow get: if isVerifiedUser() && isValidId(stationId) &&
+        (isStationMember(stationId) || existing().ownerUid == request.auth.uid || isBootstrappedAdmin());
+      allow list: if isVerifiedUser() &&
+        (resource.data.ownerUid == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerifiedUser() && isValidId(stationId) &&
+        isValidStation(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/stations/$(stationId)/members/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/stations/$(stationId)/members/$(request.auth.uid)).data.role == 'owner' &&
+        existsAfter(/databases/$(database)/documents/inviteCodes/$(incoming().inviteCode));
+      allow update: if isVerifiedUser() && isValidId(stationId) &&
+        isValidStation(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().inviteCode == existing().inviteCode &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Owner updates station rates, capacities, name, or low-stock alert threshold
+          ((isStationOwner(stationId) || isBootstrappedAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'petrolRate', 'dieselRate', 'petrolCapacity',
+              'dieselCapacity', 'lowStockThreshold', 'updatedAt'
+            ])) ||
+          // Action: Owner seeds initial sample data once
+          ((isStationOwner(stationId) || isBootstrappedAdmin()) &&
+            existing().seededSample == false &&
+            incoming().seededSample == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'petrolStock', 'dieselStock', 'seededSample', 'updatedAt'
+            ])) ||
+          // Action: Staff or Owner adjusts petrol stock (sale deduction or tanker delivery)
+          ((isStationMember(stationId) || isBootstrappedAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['petrolStock', 'updatedAt'])) ||
+          // Action: Staff or Owner adjusts diesel stock (sale deduction or tanker delivery)
+          ((isStationMember(stationId) || isBootstrappedAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['dieselStock', 'updatedAt'])) ||
+          // Action: Owner direct stock calibration
+          ((isStationOwner(stationId) || isBootstrappedAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['petrolStock', 'dieselStock', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow get: if isVerifiedUser() && isValidId(stationId) && isValidId(memberUid) &&
+          (request.auth.uid == memberUid || isStationOwner(stationId) || isBootstrappedAdmin());
+        allow list: if isVerifiedUser() && isValidId(stationId) &&
+          (isStationOwner(stationId) || isBootstrappedAdmin());
+        allow create: if isVerifiedUser() && isValidId(stationId) && isValidId(memberUid) &&
+          isValidStationMember(incoming()) &&
+          incoming().uid == memberUid &&
+          incoming().uid == request.auth.uid &&
+          incoming().addedAt == request.time &&
+          (
+            // Owner bootstrapping own station atomically
+            (incoming().role == 'owner' &&
+              getAfter(/databases/$(database)/documents/stations/$(stationId)).data.ownerUid == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/stations/$(stationId)).data.inviteCode == incoming().inviteCode) ||
+            // Staff joining with an active invite code
+            (incoming().role == 'staff' &&
+              exists(/databases/$(database)/documents/inviteCodes/$(incoming().inviteCode)) &&
+              get(/databases/$(database)/documents/inviteCodes/$(incoming().inviteCode)).data.stationId == stationId &&
+              get(/databases/$(database)/documents/inviteCodes/$(incoming().inviteCode)).data.active == true)
+          );
+        allow update: if isVerifiedUser() && isValidId(stationId) && isValidId(memberUid) &&
+          isValidStationMember(incoming()) &&
+          (isStationOwner(stationId) || isBootstrappedAdmin()) &&
+          incoming().uid == existing().uid &&
+          incoming().inviteCode == existing().inviteCode &&
+          incoming().addedAt == existing().addedAt &&
+          memberUid != request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role']);
+        allow delete: if isVerifiedUser() && isValidId(stationId) && isValidId(memberUid) &&
+          (isStationOwner(stationId) || isBootstrappedAdmin()) &&
+          existing().role != 'owner';
+      }
+
+      match /customers/{customerId} {
+        allow get: if isVerifiedUser() && isValidId(stationId) && isValidId(customerId) &&
+          (isStationMember(stationId) || isBootstrappedAdmin());
+        allow list: if isVerifiedUser() && isValidId(stationId) &&
+          (isStationMember(stationId) || isBootstrappedAdmin());
+        allow create: if isVerifiedUser() && isValidId(stationId) && isValidId(customerId) &&
+          isValidCustomer(incoming()) &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isStationMember(stationId) || isBootstrappedAdmin()) &&
+          exists(/databases/$(database)/documents/stations/$(stationId));
+        allow update: if isVerifiedUser() && isValidId(stationId) && isValidId(customerId) &&
+          isValidCustomer(incoming()) &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Update customer ledger balance during sale, payment, or reversal
+            ((isStationMember(stationId) || isBootstrappedAdmin()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'totalBilled', 'totalPaid', 'pendingBalance', 'updatedAt'
+              ])) ||
+            // Action: Edit customer contact / vehicle details
+            ((isStationMember(stationId) || isBootstrappedAdmin()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'phone', 'vehicleNo', 'updatedAt'
+              ]))
+          );
+        allow delete: if isVerifiedUser() && isValidId(stationId) && isValidId(customerId) &&
+          (isStationOwner(stationId) || isBootstrappedAdmin()) &&
+          existing().pendingBalance == 0;
+      }
+
+      match /transactions/{txId} {
+        allow get: if isVerifiedUser() && isValidId(stationId) && isValidId(txId) &&
+          (isStationMember(stationId) || isBootstrappedAdmin());
+        allow list: if isVerifiedUser() && isValidId(stationId) &&
+          (isStationMember(stationId) || isBootstrappedAdmin());
+        allow create: if isVerifiedUser() && isValidId(stationId) && isValidId(txId) &&
+          isValidTransaction(incoming()) &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          (isStationMember(stationId) || isBootstrappedAdmin()) &&
+          existsAfter(/databases/$(database)/documents/stations/$(stationId)/customers/$(incoming().customerId));
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(stationId) && isValidId(txId) &&
+          (isStationOwner(stationId) || isBootstrappedAdmin());
+      }
+
+      match /stockLogs/{logId} {
+        allow get: if isVerifiedUser() && isValidId(stationId) && isValidId(logId) &&
+          (isStationMember(stationId) || isBootstrappedAdmin());
+        allow list: if isVerifiedUser() && isValidId(stationId) &&
+          (isStationMember(stationId) || isBootstrappedAdmin());
+        allow create: if isVerifiedUser() && isValidId(stationId) && isValidId(logId) &&
+          isValidStockLog(incoming()) &&
+          incoming().createdBy == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          (isStationMember(stationId) || isBootstrappedAdmin()) &&
+          exists(/databases/$(database)/documents/stations/$(stationId));
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(stationId) && isValidId(logId) &&
+          (isStationOwner(stationId) || isBootstrappedAdmin());
+      }
+    }
+  }
+}
