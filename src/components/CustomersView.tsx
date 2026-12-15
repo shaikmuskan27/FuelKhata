@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { formatLitres, formatRupees, getTodayISO, type Translations } from '../i18n';
 import type { BunkActions, Customer, Station, Transaction, UserRole } from '../types';
+import { EditTransactionModal } from './EditTransactionModal';
 
 interface Props {
   station: Station;
@@ -71,7 +72,8 @@ export function CustomersView({
   const [paymentToast, setPaymentToast] = useState('');
   const [copiedReminder, setCopiedReminder] = useState(false);
 
-  // Confirm void transaction inline
+  // Owner-only Edit & Void transaction states
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [confirmVoidId, setConfirmVoidId] = useState<string | null>(null);
   const [voidingId, setVoidingId] = useState<string | null>(null);
 
@@ -80,6 +82,7 @@ export function CustomersView({
     [customers, selectedCustomerId]
   );
 
+  // Note: `transactions` is already strictly filtered to logged-in staff's own rows at the query/rule layer.
   const customerTx = useMemo(() => {
     if (!selectedCustomer) return [];
     return transactions.filter((tx) => tx.customerId === selectedCustomer.id);
@@ -152,7 +155,7 @@ export function CustomersView({
   }
 
   async function handleDeleteCustomer() {
-    if (!selectedCustomer || selectedCustomer.pendingBalance !== 0) return;
+    if (!selectedCustomer || selectedCustomer.pendingBalance !== 0 || role !== 'owner') return;
     setDeletingCust(true);
     try {
       await actions.deleteCustomer(selectedCustomer.id);
@@ -196,16 +199,20 @@ export function CustomersView({
   }
 
   async function handleCopyReminder(c: Customer) {
-    const text = [
+    const lines = [
       `${station.name} — Credit Balance Reminder`,
       `Customer: ${c.name}${c.vehicleNo ? ` (${c.vehicleNo})` : ''}`,
-      `Total Billed: ${formatRupees(c.totalBilled)}`,
-      `Total Paid: ${formatRupees(c.totalPaid)}`,
+      ...(role === 'owner'
+        ? [
+            `Total Billed: ${formatRupees(c.totalBilled)}`,
+            `Total Paid: ${formatRupees(c.totalPaid)}`,
+          ]
+        : []),
       `Pending Balance: ${formatRupees(c.pendingBalance)}`,
       `Date: ${getTodayISO()}`,
-    ].join('\n');
+    ];
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(lines.join('\n'));
       setCopiedReminder(true);
       setTimeout(() => setCopiedReminder(false), 2000);
     } catch {
@@ -214,6 +221,7 @@ export function CustomersView({
   }
 
   async function handleVoidTx(tx: Transaction) {
+    if (role !== 'owner') return;
     setVoidingId(tx.id);
     try {
       await actions.voidTransaction(tx);
@@ -378,7 +386,7 @@ export function CustomersView({
           </form>
         )}
 
-        {/* Prominent Pending Balance Header Card */}
+        {/* Prominent Common Pending Balance Header Card */}
         <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="min-w-0">
@@ -403,20 +411,22 @@ export function CustomersView({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100">
-            <div>
-              <p className="text-xs font-semibold text-slate-500">{t.totalBilled}</p>
-              <p className="text-lg font-bold font-num text-slate-900 mt-0.5">
-                {formatRupees(selectedCustomer.totalBilled)}
-              </p>
+          {role === 'owner' && (
+            <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-100">
+              <div>
+                <p className="text-xs font-semibold text-slate-500">{t.totalBilled}</p>
+                <p className="text-lg font-bold font-num text-slate-900 mt-0.5">
+                  {formatRupees(selectedCustomer.totalBilled)}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-500">{t.totalPaid}</p>
+                <p className="text-lg font-bold font-num text-emerald-700 mt-0.5">
+                  {formatRupees(selectedCustomer.totalPaid)}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold text-slate-500">{t.totalPaid}</p>
-              <p className="text-lg font-bold font-num text-emerald-700 mt-0.5">
-                {formatRupees(selectedCustomer.totalPaid)}
-              </p>
-            </div>
-          </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <button
@@ -564,10 +574,15 @@ export function CustomersView({
           </div>
         )}
 
-        {/* Full Transaction History */}
+        {/* Transaction History (Owner: all staff with Staff Name + Edit/Delete; Staff: strictly their own rows) */}
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">{t.transactionHistory}</h2>
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">{t.transactionHistory}</h2>
+              {role === 'staff' && (
+                <p className="text-xs text-slate-500 mt-0.5">{t.onlyYourEntriesNote}</p>
+              )}
+            </div>
             <span className="text-xs font-semibold text-slate-500">
               {customerTx.length} {t.entriesCount}
             </span>
@@ -590,7 +605,8 @@ export function CustomersView({
                           : t.paymentReceivedLabel}
                       </p>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        {tx.date} · {tx.paymentMode.toUpperCase()} · {tx.createdByName}
+                        {tx.date} · {tx.paymentMode.toUpperCase()} · {t.staffName}:{' '}
+                        <span className="font-semibold text-slate-700">{tx.createdByName}</span>
                         {tx.notes ? ` · ${tx.notes}` : ''}
                       </p>
                     </div>
@@ -620,7 +636,7 @@ export function CustomersView({
                   </div>
 
                   {role === 'owner' && (
-                    <div className="flex justify-end">
+                    <div className="flex justify-end items-center gap-3">
                       {confirmVoidId === tx.id ? (
                         <div className="flex items-center gap-2 text-xs">
                           <span className="text-red-700 font-semibold">{t.confirmDeleteEntry}</span>
@@ -641,14 +657,24 @@ export function CustomersView({
                           </button>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmVoidId(tx.id)}
-                          className="text-xs font-semibold text-slate-400 hover:text-red-600 flex items-center gap-1 py-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>{t.deleteEntry}</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTx(tx)}
+                            className="text-xs font-semibold text-slate-500 hover:text-[#0B5ED7] flex items-center gap-1 py-1"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>{t.editEntry}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmVoidId(tx.id)}
+                            className="text-xs font-semibold text-slate-400 hover:text-red-600 flex items-center gap-1 py-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>{t.deleteEntry}</span>
+                          </button>
+                        </>
                       )}
                     </div>
                   )}
@@ -657,6 +683,16 @@ export function CustomersView({
             </div>
           )}
         </div>
+
+        {/* Owner-Only Edit Entry Modal */}
+        {role === 'owner' && editingTx && (
+          <EditTransactionModal
+            tx={editingTx}
+            t={t}
+            onClose={() => setEditingTx(null)}
+            onSave={(updates) => actions.editTransaction(editingTx, updates)}
+          />
+        )}
       </div>
     );
   }
@@ -668,10 +704,16 @@ export function CustomersView({
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">{t.navCustomers}</h1>
           <p className="text-sm text-slate-600 mt-0.5">
-            {customers.length} {t.customersCount} · {t.totalPendingAll}:{' '}
-            <span className="font-num font-bold text-red-600">
-              {formatRupees(totalPendingAll)}
-            </span>
+            {customers.length} {t.customersCount}
+            {role === 'owner' && (
+              <>
+                {' · '}
+                {t.totalPendingAll}:{' '}
+                <span className="font-num font-bold text-red-600">
+                  {formatRupees(totalPendingAll)}
+                </span>
+              </>
+            )}
           </p>
         </div>
 

@@ -61,12 +61,13 @@ service cloud.firestore {
 
     function isValidInviteCode(data) {
       return data.keys().hasAll(['code', 'stationId', 'ownerUid', 'active', 'createdAt']) &&
-        data.keys().hasOnly(['code', 'stationId', 'ownerUid', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'stationId', 'ownerUid', 'active', 'createdAt', 'staffName']) &&
         isValidInviteCodeId(data.code) &&
         isValidId(data.stationId) &&
         isValidId(data.ownerUid) &&
         data.active is bool &&
-        data.createdAt is timestamp;
+        data.createdAt is timestamp &&
+        (!('staffName' in data) || (data.staffName is string && data.staffName.size() <= 80));
     }
 
     function isValidStation(data) {
@@ -197,13 +198,19 @@ service cloud.firestore {
 
     match /inviteCodes/{code} {
       allow get: if isVerifiedUser() && isValidInviteCodeId(code);
-      allow list: if false;
+      allow list: if isVerifiedUser() &&
+        (resource.data.ownerUid == request.auth.uid || isBootstrappedAdmin());
       allow create: if isVerifiedUser() && isValidInviteCodeId(code) &&
         isValidInviteCode(incoming()) &&
         incoming().code == code &&
         incoming().ownerUid == request.auth.uid &&
         incoming().createdAt == request.time &&
-        getAfter(/databases/$(database)/documents/stations/$(incoming().stationId)).data.ownerUid == request.auth.uid;
+        (
+          (exists(/databases/$(database)/documents/stations/$(incoming().stationId)) &&
+            get(/databases/$(database)/documents/stations/$(incoming().stationId)).data.ownerUid == request.auth.uid) ||
+          (existsAfter(/databases/$(database)/documents/stations/$(incoming().stationId)) &&
+            getAfter(/databases/$(database)/documents/stations/$(incoming().stationId)).data.ownerUid == request.auth.uid)
+        );
       allow update: if isVerifiedUser() && isValidInviteCodeId(code) &&
         isValidInviteCode(incoming()) &&
         (existing().ownerUid == request.auth.uid || isBootstrappedAdmin()) &&
@@ -211,7 +218,7 @@ service cloud.firestore {
         incoming().stationId == existing().stationId &&
         incoming().ownerUid == existing().ownerUid &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['active']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['active', 'staffName']);
       allow delete: if isVerifiedUser() && isValidInviteCodeId(code) &&
         (existing().ownerUid == request.auth.uid || isBootstrappedAdmin());
     }
@@ -255,7 +262,7 @@ service cloud.firestore {
           // Action: Staff or Owner adjusts diesel stock (sale deduction or tanker delivery)
           ((isStationMember(stationId) || isBootstrappedAdmin()) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['dieselStock', 'updatedAt'])) ||
-          // Action: Owner direct stock calibration
+          // Action: Owner direct stock calibration or cross-fuel entry edit
           ((isStationOwner(stationId) || isBootstrappedAdmin()) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['petrolStock', 'dieselStock', 'updatedAt']))
         );
@@ -313,7 +320,7 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            // Action: Update customer ledger balance during sale, payment, or reversal
+            // Action: Update customer ledger balance during sale, payment, edit, or reversal
             ((isStationMember(stationId) || isBootstrappedAdmin()) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
                 'totalBilled', 'totalPaid', 'pendingBalance', 'updatedAt'
@@ -330,26 +337,58 @@ service cloud.firestore {
       }
 
       match /transactions/{txId} {
+        // Strict RBAC isolation: Owner sees all entries; Staff can ONLY read their own entries.
         allow get: if isVerifiedUser() && isValidId(stationId) && isValidId(txId) &&
-          (isStationMember(stationId) || isBootstrappedAdmin());
+          (
+            isStationOwner(stationId) ||
+            isBootstrappedAdmin() ||
+            (isStationMember(stationId) && existing().createdBy == request.auth.uid)
+          );
         allow list: if isVerifiedUser() && isValidId(stationId) &&
-          (isStationMember(stationId) || isBootstrappedAdmin());
+          (
+            isStationOwner(stationId) ||
+            isBootstrappedAdmin() ||
+            (isStationMember(stationId) && resource.data.createdBy == request.auth.uid)
+          );
         allow create: if isVerifiedUser() && isValidId(stationId) && isValidId(txId) &&
           isValidTransaction(incoming()) &&
           incoming().createdBy == request.auth.uid &&
           incoming().createdAt == request.time &&
           (isStationMember(stationId) || isBootstrappedAdmin()) &&
           existsAfter(/databases/$(database)/documents/stations/$(stationId)/customers/$(incoming().customerId));
-        allow update: if false;
+        // Only Owner can edit transactions; original staff attribution & customer link remain immutable.
+        allow update: if isVerifiedUser() && isValidId(stationId) && isValidId(txId) &&
+          isValidTransaction(incoming()) &&
+          (isStationOwner(stationId) || isBootstrappedAdmin()) &&
+          incoming().type == existing().type &&
+          incoming().customerId == existing().customerId &&
+          incoming().customerName == existing().customerName &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().createdByName == existing().createdByName &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fuelType', 'litres', 'rate', 'totalAmount', 'amountPaid',
+            'balance', 'paymentMode', 'date', 'notes'
+          ]);
+        // Only Owner can delete/void transactions.
         allow delete: if isVerifiedUser() && isValidId(stationId) && isValidId(txId) &&
           (isStationOwner(stationId) || isBootstrappedAdmin());
       }
 
       match /stockLogs/{logId} {
+        // Strict RBAC isolation: Owner sees all tanker logs; Staff sees only their own tanker logs.
         allow get: if isVerifiedUser() && isValidId(stationId) && isValidId(logId) &&
-          (isStationMember(stationId) || isBootstrappedAdmin());
+          (
+            isStationOwner(stationId) ||
+            isBootstrappedAdmin() ||
+            (isStationMember(stationId) && existing().createdBy == request.auth.uid)
+          );
         allow list: if isVerifiedUser() && isValidId(stationId) &&
-          (isStationMember(stationId) || isBootstrappedAdmin());
+          (
+            isStationOwner(stationId) ||
+            isBootstrappedAdmin() ||
+            (isStationMember(stationId) && resource.data.createdBy == request.auth.uid)
+          );
         allow create: if isVerifiedUser() && isValidId(stationId) && isValidId(logId) &&
           isValidStockLog(incoming()) &&
           incoming().createdBy == request.auth.uid &&

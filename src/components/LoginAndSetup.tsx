@@ -4,20 +4,23 @@ import {
   Building2,
   Fuel,
   KeyRound,
+  Lock,
   LogOut,
   ShieldCheck,
   Smartphone,
   Users,
+  X,
 } from 'lucide-react';
 import { auth, googleProvider, isFirebaseConfigured } from '../firebase';
 import type { Translations } from '../i18n';
 import { createStationAsOwner, joinStationWithCode } from '../services/bunkService';
-import type { Language, UserRole } from '../types';
+import type { Language, LocalStaffAccount, UserRole } from '../types';
 import { LanguageToggle } from './LanguageToggle';
 
 interface Props {
   user: User | null;
   hasExistingLocal: boolean;
+  localAccounts: LocalStaffAccount[];
   lang: Language;
   t: Translations;
   onLangChange: (lang: Language) => void;
@@ -25,18 +28,21 @@ interface Props {
   onStartLocal: (params: {
     mode: 'resume' | 'create';
     role: UserRole;
+    accountId?: string;
+    pin?: string;
     bunkName?: string;
     petrolRate?: number;
     dieselRate?: number;
     petrolStock?: number;
     dieselStock?: number;
     staffName?: string;
-  }) => void;
+  }) => { ok: boolean; error?: string };
 }
 
 export function LoginAndSetup({
   user,
   hasExistingLocal,
+  localAccounts,
   lang,
   t,
   onLangChange,
@@ -50,6 +56,12 @@ export function LoginAndSetup({
   const [unauthorizedHost, setUnauthorizedHost] = useState('');
   const [copiedHost, setCopiedHost] = useState(false);
 
+  // Local PIN login modal when resuming an existing saved local bunk
+  const [localPinModal, setLocalPinModal] = useState<'owner' | 'staff' | null>(null);
+  const [selectedLocalStaffId, setSelectedLocalStaffId] = useState<string>('');
+  const [localPinInput, setLocalPinInput] = useState('');
+  const [localPinError, setLocalPinError] = useState('');
+
   // Setup form state (shared by Cloud Owner Setup & Local Quick Setup)
   const [bunkName, setBunkName] = useState('');
   const [staffName, setStaffName] = useState('');
@@ -58,10 +70,14 @@ export function LoginAndSetup({
   const [petrolStock, setPetrolStock] = useState('8000');
   const [dieselStock, setDieselStock] = useState('10000');
 
-  // Staff join form state
+  // Staff join form state (Cloud)
   const [joinCode, setJoinCode] = useState('');
+  const [joinStaffName, setJoinStaffName] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+
+  const ownerAccount = localAccounts.find((a) => a.role === 'owner');
+  const staffAccounts = localAccounts.filter((a) => a.role === 'staff');
 
   async function handleGoogleLogin(mode: 'owner' | 'staff') {
     setSelectedMode(mode);
@@ -132,6 +148,7 @@ export function LoginAndSetup({
     try {
       const res = await joinStationWithCode({
         rawCode: joinCode,
+        staffDisplayName: joinStaffName.trim() || undefined,
         language: lang,
       });
       if (!res.ok) {
@@ -146,6 +163,35 @@ export function LoginAndSetup({
     }
   }
 
+  function openLocalResumeModal(role: 'owner' | 'staff') {
+    setLocalPinInput('');
+    setLocalPinError('');
+    if (role === 'staff' && staffAccounts.length > 0) {
+      setSelectedLocalStaffId(staffAccounts[0].id);
+    }
+    setLocalPinModal(role);
+  }
+
+  function handleLocalPinSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!localPinModal) return;
+    const targetId =
+      localPinModal === 'owner' ? ownerAccount?.id || 'local_owner' : selectedLocalStaffId;
+    const res = onStartLocal({
+      mode: 'resume',
+      role: localPinModal,
+      accountId: targetId,
+      pin: localPinInput,
+    });
+    if (!res.ok) {
+      setLocalPinError(res.error || 'Incorrect PIN.');
+    } else {
+      setLocalPinModal(null);
+      setLocalPinInput('');
+      setLocalPinError('');
+    }
+  }
+
   function handleStartLocalSubmit(e: React.FormEvent) {
     e.preventDefault();
     onStartLocal({
@@ -156,7 +202,7 @@ export function LoginAndSetup({
       dieselRate: parseFloat(dieselRate) || 88.94,
       petrolStock: parseFloat(petrolStock) || 8000,
       dieselStock: parseFloat(dieselStock) || 10000,
-      staffName: staffName.trim() || (selectedMode === 'owner' ? 'Owner' : 'Pump Staff'),
+      staffName: staffName.trim() || (selectedMode === 'owner' ? 'Owner' : 'Staff 1'),
     });
   }
 
@@ -261,7 +307,7 @@ export function LoginAndSetup({
                     type="button"
                     onClick={() => {
                       if (hasExistingLocal) {
-                        onStartLocal({ mode: 'resume', role: 'owner' });
+                        openLocalResumeModal('owner');
                       } else {
                         setSelectedMode('owner');
                         setLocalSetupOpen(true);
@@ -276,7 +322,7 @@ export function LoginAndSetup({
                     <Smartphone className="w-4 h-4 shrink-0" />
                     <span>
                       {hasExistingLocal
-                        ? 'Open Saved Bunk (Owner)'
+                        ? 'Owner Device Login (PIN)'
                         : 'Quick Start on This Device (No Google)'}
                     </span>
                   </button>
@@ -311,7 +357,7 @@ export function LoginAndSetup({
                     type="button"
                     onClick={() => {
                       if (hasExistingLocal) {
-                        onStartLocal({ mode: 'resume', role: 'staff' });
+                        openLocalResumeModal('staff');
                       } else {
                         setSelectedMode('staff');
                         setLocalSetupOpen(true);
@@ -326,7 +372,7 @@ export function LoginAndSetup({
                     <Smartphone className="w-4 h-4 shrink-0" />
                     <span>
                       {hasExistingLocal
-                        ? 'Open Saved Bunk (Staff)'
+                        ? 'Staff Device Login (Select Name & PIN)'
                         : 'Quick Start as Staff (This Device)'}
                     </span>
                   </button>
@@ -380,7 +426,7 @@ export function LoginAndSetup({
                   maxLength={60}
                   value={staffName}
                   onChange={(e) => setStaffName(e.target.value)}
-                  placeholder={selectedMode === 'owner' ? 'e.g. Rajesh (Owner)' : 'e.g. Raju (Staff)'}
+                  placeholder={selectedMode === 'owner' ? 'e.g. Rajesh (Owner)' : 'e.g. Ravi (Staff 1)'}
                   className="w-full min-h-[50px] px-4 rounded-xl border border-slate-300 font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
                 />
               </div>
@@ -452,7 +498,7 @@ export function LoginAndSetup({
               </div>
 
               <p className="text-xs text-slate-500">
-                Default Owner PIN to switch between Staff & Owner mode is <strong className="font-num text-slate-800">1234</strong> (changeable in Stock Settings).
+                Default Owner PIN: <strong className="font-num text-slate-800">1234</strong> · Default Staff 1 PIN: <strong className="font-num text-slate-800">1111</strong>. Owner can add or remove staff anytime.
               </p>
 
               <button
@@ -621,6 +667,20 @@ export function LoginAndSetup({
                   <p className="text-xs text-slate-500 mt-2">{t.enterBunkCodeHint}</p>
                 </div>
 
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                    {t.staffName} (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={joinStaffName}
+                    onChange={(e) => setJoinStaffName(e.target.value)}
+                    placeholder="e.g. Ravi (Pump 1)"
+                    className="w-full min-h-[48px] px-4 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  />
+                </div>
+
                 <button
                   type="submit"
                   disabled={submitting || joinCode.trim().length < 6}
@@ -633,6 +693,106 @@ export function LoginAndSetup({
           </div>
         )}
       </main>
+
+      {/* Local Device PIN Login Modal */}
+      {localPinModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleLocalPinSubmit}
+            className="w-full max-w-sm bg-white rounded-3xl p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Lock className="w-5 h-5 text-[#0B5ED7]" />
+                <h2 className="text-lg font-extrabold text-slate-900">
+                  {localPinModal === 'owner' ? t.ownerLogin : t.staffLogin}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLocalPinModal(null)}
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {localPinModal === 'staff' && (
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-600">
+                  Select Your Staff Account
+                </label>
+                {staffAccounts.length === 0 ? (
+                  <p className="text-sm text-red-600 font-medium">
+                    No staff accounts yet. Ask the Owner to add your account first.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 max-h-44 overflow-y-auto">
+                    {staffAccounts.map((acc) => {
+                      const active = selectedLocalStaffId === acc.id;
+                      return (
+                        <button
+                          key={acc.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedLocalStaffId(acc.id);
+                            setLocalPinError('');
+                          }}
+                          className={`min-h-[48px] px-4 rounded-xl border-2 text-left font-bold text-sm flex items-center justify-between ${
+                            active
+                              ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                              : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span>{acc.name}</span>
+                          <span className="text-xs font-semibold opacity-70">{t.roleStaff}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-slate-600 mb-1.5">
+                Enter 4-Digit PIN
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                autoFocus
+                required
+                value={localPinInput}
+                onChange={(e) => {
+                  setLocalPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  setLocalPinError('');
+                }}
+                placeholder="••••"
+                className="w-full min-h-[56px] px-4 rounded-xl border border-slate-300 text-center text-3xl font-num font-bold tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+              />
+            </div>
+
+            {localPinError && <p className="text-xs font-semibold text-red-600">{localPinError}</p>}
+
+            <button
+              type="submit"
+              disabled={
+                localPinInput.length < 4 ||
+                (localPinModal === 'staff' && staffAccounts.length === 0)
+              }
+              className={`w-full min-h-[52px] rounded-2xl text-white font-bold text-base disabled:opacity-50 ${
+                localPinModal === 'owner'
+                  ? 'bg-[#0B5ED7] hover:bg-blue-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
+            >
+              {localPinModal === 'owner' ? 'Login as Owner' : 'Login as Staff'}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

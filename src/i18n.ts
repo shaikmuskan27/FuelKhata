@@ -140,7 +140,22 @@ export type DictKey =
   | 'summaryCopied'
   | 'entriesCount'
   | 'saving'
-  | 'loading';
+  | 'loading'
+  | 'staffName'
+  | 'allStaff'
+  | 'staffReport'
+  | 'myEntries'
+  | 'myTotalSales'
+  | 'myCollected'
+  | 'myPending'
+  | 'overallEntries'
+  | 'editEntry'
+  | 'saveChanges'
+  | 'addStaff'
+  | 'manageStaff'
+  | 'onlyYourEntriesNote'
+  | 'litresSold'
+  | 'switchAccount';
 
 export type Translations = Record<DictKey, string>;
 
@@ -285,6 +300,21 @@ const en: Translations = {
   entriesCount: 'entries',
   saving: 'Saving...',
   loading: 'Loading...',
+  staffName: 'Staff Name',
+  allStaff: 'All Staff',
+  staffReport: 'Staff Report',
+  myEntries: 'My Entries',
+  myTotalSales: 'My Total Sales',
+  myCollected: 'My Collected',
+  myPending: 'My Pending',
+  overallEntries: 'Total Entries',
+  editEntry: 'Edit',
+  saveChanges: 'Save Changes',
+  addStaff: 'Add Staff',
+  manageStaff: 'Manage Staff',
+  onlyYourEntriesNote: 'Showing only your entries',
+  litresSold: 'Litres Sold',
+  switchAccount: 'Switch Account',
 };
 
 const kn: Partial<Translations> = {
@@ -377,6 +407,21 @@ const kn: Partial<Translations> = {
   pendingListReport: 'ಬಾಕಿ ಪಟ್ಟಿ',
   exportCsv: 'CSV ಡೌನ್‌ಲೋಡ್',
   copySummary: 'ಸಾರಾಂಶ ಕಾಪಿ',
+  staffName: 'ಸಿಬ್ಬಂದಿ ಹೆಸರು',
+  allStaff: 'ಎಲ್ಲಾ ಸಿಬ್ಬಂದಿ',
+  staffReport: 'ಸಿಬ್ಬಂದಿ ವರದಿ',
+  myEntries: 'ನನ್ನ ಎಂಟ್ರಿಗಳು',
+  myTotalSales: 'ನನ್ನ ಒಟ್ಟು ಮಾರಾಟ',
+  myCollected: 'ನಾನು ಸಂಗ್ರಹಿಸಿದ ಹಣ',
+  myPending: 'ನನ್ನ ಬಾಕಿ',
+  overallEntries: 'ಒಟ್ಟು ಎಂಟ್ರಿಗಳು',
+  editEntry: 'ತಿದ್ದುಪಡಿ',
+  saveChanges: 'ಬದಲಾವಣೆ ಉಳಿಸಿ',
+  addStaff: 'ಸಿಬ್ಬಂದಿ ಸೇರಿಸಿ',
+  manageStaff: 'ಸಿಬ್ಬಂದಿ ನಿರ್ವಹಣೆ',
+  onlyYourEntriesNote: 'ನಿಮ್ಮ ಎಂಟ್ರಿಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗುತ್ತಿದೆ',
+  litresSold: 'ಮಾರಾಟವಾದ ಲೀಟರ್',
+  switchAccount: 'ಖಾತೆ ಬದಲಿಸಿ',
 };
 
 const hi: Partial<Translations> = {
@@ -430,6 +475,21 @@ const hi: Partial<Translations> = {
   dailyReport: 'दैनिक',
   monthlyReport: 'मासिक',
   pendingListReport: 'बकाया सूची',
+  staffName: 'स्टाफ नाम',
+  allStaff: 'सभी स्टाफ',
+  staffReport: 'स्टाफ रिपोर्ट',
+  myEntries: 'मेरी एंट्री',
+  myTotalSales: 'मेरी कुल बिक्री',
+  myCollected: 'मेरा जमा कैश/UPI',
+  myPending: 'मेरा बकाया',
+  overallEntries: 'कुल एंट्री',
+  editEntry: 'बदलें',
+  saveChanges: 'बदलाव सेव करें',
+  addStaff: 'स्टाफ जोड़ें',
+  manageStaff: 'स्टाफ प्रबंधन',
+  onlyYourEntriesNote: 'केवल आपकी एंट्री दिख रही हैं',
+  litresSold: 'बेचा गया लीटर',
+  switchAccount: 'अकाउंट बदलें',
 };
 
 export function getDict(lang: Language): Translations {

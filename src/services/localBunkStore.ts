@@ -1,7 +1,9 @@
 import { getTodayISO } from '../i18n';
 import type {
   Customer,
+  EditTransactionInput,
   FuelType,
+  LocalStaffAccount,
   PaymentMode,
   Station,
   StockLog,
@@ -18,7 +20,9 @@ export interface LocalWorkspace {
   transactions: Transaction[];
   stockLogs: StockLog[];
   activeRole: UserRole;
+  activeUserId: string;
   staffName: string;
+  accounts: LocalStaffAccount[];
 }
 
 function round2(n: number): number {
@@ -43,16 +47,88 @@ export function saveOwnerPin(pin: string): void {
   if (!/^\d{4}$/.test(pin)) return;
   try {
     localStorage.setItem(PIN_KEY, pin);
+    const existing = loadLocalWorkspace();
+    if (existing) {
+      const updated: LocalWorkspace = {
+        ...existing,
+        accounts: existing.accounts.map((a) =>
+          a.id === 'local_owner' ? { ...a, pin } : a
+        ),
+      };
+      saveLocalWorkspace(updated);
+    }
   } catch {
     // ignore
   }
+}
+
+function normalizeWorkspace(raw: Partial<LocalWorkspace>): LocalWorkspace | null {
+  if (!raw || !raw.station) return null;
+  const ownerPin = getSavedOwnerPin();
+
+  let accounts: LocalStaffAccount[] = Array.isArray(raw.accounts) ? [...raw.accounts] : [];
+  if (!accounts.some((a) => a.id === 'local_owner')) {
+    accounts.unshift({
+      id: 'local_owner',
+      name: raw.activeRole === 'owner' && raw.staffName ? raw.staffName : 'Owner',
+      role: 'owner',
+      pin: ownerPin,
+    });
+  } else {
+    accounts = accounts.map((a) => (a.id === 'local_owner' ? { ...a, pin: ownerPin } : a));
+  }
+
+  // Migrate legacy single-staff workspaces cleanly
+  if (accounts.filter((a) => a.role === 'staff').length === 0) {
+    const legacyStaffName =
+      raw.activeRole === 'staff' && raw.staffName && raw.staffName !== 'Owner'
+        ? raw.staffName
+        : 'Staff 1';
+    accounts.push({
+      id: 'staff_default_1',
+      name: legacyStaffName,
+      role: 'staff',
+      pin: '1111',
+    });
+  }
+
+  const firstStaff = accounts.find((a) => a.role === 'staff')!;
+  const activeRole: UserRole = raw.activeRole === 'staff' ? 'staff' : 'owner';
+  let activeUserId = raw.activeUserId || (activeRole === 'owner' ? 'local_owner' : firstStaff.id);
+  const matchedAccount =
+    accounts.find((a) => a.id === activeUserId) ||
+    (activeRole === 'owner' ? accounts[0] : firstStaff);
+  activeUserId = matchedAccount.id;
+
+  const transactions = (raw.transactions || []).map((tx) => {
+    if (tx.createdBy === 'owner') return { ...tx, createdBy: 'local_owner' };
+    if (tx.createdBy === 'staff') return { ...tx, createdBy: firstStaff.id };
+    return tx;
+  });
+
+  const stockLogs = (raw.stockLogs || []).map((log) => {
+    if (log.createdBy === 'owner') return { ...log, createdBy: 'local_owner' };
+    if (log.createdBy === 'staff') return { ...log, createdBy: firstStaff.id };
+    return log;
+  });
+
+  return {
+    station: raw.station,
+    customers: raw.customers || [],
+    transactions,
+    stockLogs,
+    activeRole: matchedAccount.role,
+    activeUserId: matchedAccount.id,
+    staffName: matchedAccount.name,
+    accounts,
+  };
 }
 
 export function loadLocalWorkspace(): LocalWorkspace | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as LocalWorkspace;
+    return normalizeWorkspace(JSON.parse(raw) as Partial<LocalWorkspace>);
   } catch {
     return null;
   }
@@ -74,6 +150,20 @@ export function clearLocalWorkspace(): void {
   }
 }
 
+/**
+ * STRICT DATA-LAYER ISOLATION FOR LOCAL MODE:
+ * Staff can NEVER receive another staff member's transactions or stock logs.
+ */
+export function queryVisibleTransactions(ws: LocalWorkspace): Transaction[] {
+  if (ws.activeRole === 'owner') return ws.transactions;
+  return ws.transactions.filter((tx) => tx.createdBy === ws.activeUserId);
+}
+
+export function queryVisibleStockLogs(ws: LocalWorkspace): StockLog[] {
+  if (ws.activeRole === 'owner') return ws.stockLogs;
+  return ws.stockLogs.filter((log) => log.createdBy === ws.activeUserId);
+}
+
 export function createLocalWorkspace(params: {
   name: string;
   petrolRate: number;
@@ -83,6 +173,22 @@ export function createLocalWorkspace(params: {
   role: UserRole;
   staffName: string;
 }): LocalWorkspace {
+  const ownerPin = getSavedOwnerPin();
+  const ownerAccount: LocalStaffAccount = {
+    id: 'local_owner',
+    name: params.role === 'owner' && params.staffName.trim() ? params.staffName.trim() : 'Owner',
+    role: 'owner',
+    pin: ownerPin,
+  };
+  const starterStaff: LocalStaffAccount = {
+    id: makeId('staff'),
+    name: params.role === 'staff' && params.staffName.trim() ? params.staffName.trim() : 'Staff 1',
+    role: 'staff',
+    pin: '1111',
+  };
+  const accounts: LocalStaffAccount[] = [ownerAccount, starterStaff];
+  const activeAccount = params.role === 'staff' ? starterStaff : ownerAccount;
+
   const station: Station = {
     id: 'local_station',
     name: params.name.trim() || 'Sri Lakshmi Fuel Station',
@@ -104,11 +210,75 @@ export function createLocalWorkspace(params: {
     customers: [],
     transactions: [],
     stockLogs: [],
-    activeRole: params.role,
-    staffName: params.staffName.trim() || (params.role === 'owner' ? 'Owner' : 'Pump Staff'),
+    activeRole: activeAccount.role,
+    activeUserId: activeAccount.id,
+    staffName: activeAccount.name,
+    accounts,
   };
   saveLocalWorkspace(ws);
   return ws;
+}
+
+export function localSwitchAccount(
+  ws: LocalWorkspace,
+  accountId: string,
+  pin: string
+): { ok: true; ws: LocalWorkspace } | { ok: false; error: string } {
+  const account = ws.accounts.find((a) => a.id === accountId);
+  if (!account) return { ok: false, error: 'Account not found.' };
+  if (account.pin !== pin) {
+    return {
+      ok: false,
+      error:
+        account.role === 'owner'
+          ? 'Wrong Owner PIN. Default is 1234.'
+          : 'Wrong Staff PIN. Ask the bunk owner.',
+    };
+  }
+  const next: LocalWorkspace = {
+    ...ws,
+    activeRole: account.role,
+    activeUserId: account.id,
+    staffName: account.name,
+  };
+  saveLocalWorkspace(next);
+  return { ok: true, ws: next };
+}
+
+export function localAddStaffAccount(
+  ws: LocalWorkspace,
+  params: { name: string; pin: string }
+): { ws: LocalWorkspace; account: LocalStaffAccount } {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can add staff accounts.');
+  }
+  const cleanName = params.name.trim().slice(0, 60);
+  const cleanPin = /^\d{4}$/.test(params.pin) ? params.pin : '1111';
+  const account: LocalStaffAccount = {
+    id: makeId('staff'),
+    name: cleanName || `Staff ${ws.accounts.length}`,
+    role: 'staff',
+    pin: cleanPin,
+  };
+  const next: LocalWorkspace = {
+    ...ws,
+    accounts: [...ws.accounts, account],
+  };
+  saveLocalWorkspace(next);
+  return { ws: next, account };
+}
+
+export function localRemoveStaffAccount(ws: LocalWorkspace, accountId: string): LocalWorkspace {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can remove staff accounts.');
+  }
+  if (accountId === 'local_owner') return ws;
+  const next: LocalWorkspace = {
+    ...ws,
+    accounts: ws.accounts.filter((a) => a.id !== accountId),
+  };
+  saveLocalWorkspace(next);
+  return next;
 }
 
 export function localAddCustomer(
@@ -123,7 +293,7 @@ export function localAddCustomer(
     totalBilled: 0,
     totalPaid: 0,
     pendingBalance: 0,
-    createdBy: ws.activeRole,
+    createdBy: ws.activeUserId,
     createdAt: null,
     updatedAt: null,
   };
@@ -159,6 +329,9 @@ export function localUpdateCustomer(
 }
 
 export function localDeleteCustomer(ws: LocalWorkspace, customerId: string): LocalWorkspace {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can delete customers.');
+  }
   const next: LocalWorkspace = {
     ...ws,
     customers: ws.customers.filter((c) => c.id !== customerId),
@@ -201,7 +374,7 @@ export function localRecordSale(
     paymentMode: params.paymentMode,
     date: params.date,
     notes: params.notes.trim().slice(0, 200),
-    createdBy: ws.activeRole,
+    createdBy: ws.activeUserId,
     createdByName: ws.staffName,
     createdAt: null,
   };
@@ -260,7 +433,7 @@ export function localRecordPayment(
     paymentMode: params.paymentMode,
     date: params.date,
     notes: params.notes.trim().slice(0, 200),
-    createdBy: ws.activeRole,
+    createdBy: ws.activeUserId,
     createdByName: ws.staffName,
     createdAt: null,
   };
@@ -282,7 +455,98 @@ export function localRecordPayment(
   return next;
 }
 
+export function localEditTransaction(
+  ws: LocalWorkspace,
+  tx: Transaction,
+  updates: EditTransactionInput
+): LocalWorkspace {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can edit entries.');
+  }
+
+  let nextPetrol = ws.station.petrolStock;
+  let nextDiesel = ws.station.dieselStock;
+  let updatedTx: Transaction;
+  let deltaBilled = 0;
+  let deltaPaid = 0;
+  let deltaBalance = 0;
+
+  if (tx.type === 'sale') {
+    const newFuelType: FuelType =
+      updates.fuelType === 'petrol' || updates.fuelType === 'diesel'
+        ? updates.fuelType
+        : tx.fuelType === 'diesel'
+          ? 'diesel'
+          : 'petrol';
+    const newLitres = round2(Math.max(0.01, updates.litres ?? tx.litres));
+    const newRate = round2(Math.max(0, updates.rate ?? tx.rate));
+    const newTotalAmount = round2(Math.max(0.01, updates.totalAmount ?? newLitres * newRate));
+    const newAmountPaid = round2(Math.max(0, Math.min(newTotalAmount, updates.amountPaid)));
+    const newBalance = round2(Math.max(0, newTotalAmount - newAmountPaid));
+
+    deltaBilled = round2(newTotalAmount - tx.totalAmount);
+    deltaPaid = round2(newAmountPaid - tx.amountPaid);
+    deltaBalance = round2(newBalance - tx.balance);
+
+    if (tx.fuelType === 'petrol') nextPetrol = round2(nextPetrol + tx.litres);
+    if (tx.fuelType === 'diesel') nextDiesel = round2(nextDiesel + tx.litres);
+    if (newFuelType === 'petrol') nextPetrol = round2(nextPetrol - newLitres);
+    if (newFuelType === 'diesel') nextDiesel = round2(nextDiesel - newLitres);
+
+    updatedTx = {
+      ...tx,
+      fuelType: newFuelType,
+      litres: newLitres,
+      rate: newRate,
+      totalAmount: newTotalAmount,
+      amountPaid: newAmountPaid,
+      balance: newBalance,
+      paymentMode: updates.paymentMode,
+      date: updates.date,
+      notes: updates.notes.trim().slice(0, 200),
+    };
+  } else {
+    const newAmountPaid = round2(Math.max(0.01, updates.amountPaid));
+    const payMode: 'cash' | 'upi' = updates.paymentMode === 'upi' ? 'upi' : 'cash';
+    deltaPaid = round2(newAmountPaid - tx.amountPaid);
+    deltaBalance = round2(-deltaPaid);
+
+    updatedTx = {
+      ...tx,
+      amountPaid: newAmountPaid,
+      paymentMode: payMode,
+      date: updates.date,
+      notes: updates.notes.trim().slice(0, 200),
+    };
+  }
+
+  const next: LocalWorkspace = {
+    ...ws,
+    station: {
+      ...ws.station,
+      petrolStock: nextPetrol,
+      dieselStock: nextDiesel,
+    },
+    customers: ws.customers.map((c) =>
+      c.id === tx.customerId
+        ? {
+            ...c,
+            totalBilled: Math.max(0, round2(c.totalBilled + deltaBilled)),
+            totalPaid: Math.max(0, round2(c.totalPaid + deltaPaid)),
+            pendingBalance: round2(c.pendingBalance + deltaBalance),
+          }
+        : c
+    ),
+    transactions: ws.transactions.map((item) => (item.id === tx.id ? updatedTx : item)),
+  };
+  saveLocalWorkspace(next);
+  return next;
+}
+
 export function localVoidTransaction(ws: LocalWorkspace, tx: Transaction): LocalWorkspace {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can delete entries.');
+  }
   const next: LocalWorkspace = {
     ...ws,
     transactions: ws.transactions.filter((item) => item.id !== tx.id),
@@ -336,7 +600,7 @@ export function localAddTankerStock(
     date: params.date,
     tankerRef: params.tankerRef.trim().slice(0, 60),
     notes: params.notes.trim().slice(0, 200),
-    createdBy: ws.activeRole,
+    createdBy: ws.activeUserId,
     createdByName: ws.staffName,
     createdAt: null,
   };
@@ -361,6 +625,9 @@ export function localAddTankerStock(
 }
 
 export function localVoidStockLog(ws: LocalWorkspace, log: StockLog): LocalWorkspace {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can undo tanker logs.');
+  }
   const next: LocalWorkspace = {
     ...ws,
     stockLogs: ws.stockLogs.filter((l) => l.id !== log.id),
@@ -384,6 +651,9 @@ export function localCalibrateStock(
   ws: LocalWorkspace,
   params: { petrolStock: number; dieselStock: number }
 ): LocalWorkspace {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can calibrate tank stock.');
+  }
   const next: LocalWorkspace = {
     ...ws,
     station: {
@@ -407,6 +677,9 @@ export function localUpdateSettings(
     lowStockThreshold: number;
   }
 ): LocalWorkspace {
+  if (ws.activeRole !== 'owner') {
+    throw new Error('Only Owner can update station settings.');
+  }
   const next: LocalWorkspace = {
     ...ws,
     station: {
@@ -424,7 +697,7 @@ export function localUpdateSettings(
 }
 
 export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
-  if (ws.station.seededSample) return ws;
+  if (ws.station.seededSample || ws.activeRole !== 'owner') return ws;
   const today = getTodayISO();
   const yd = new Date();
   yd.setDate(yd.getDate() - 1);
@@ -438,6 +711,27 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
   const d2 = round2(50 * pRate);
   const d3 = round2(80 * dRate);
 
+  // Ensure at least two staff accounts exist so Owner can see multi-staff reports immediately
+  const staffAccounts = ws.accounts.filter((a) => a.role === 'staff');
+  const staff1 = staffAccounts[0] || {
+    id: makeId('staff'),
+    name: 'Ravi (Staff 1)',
+    role: 'staff' as const,
+    pin: '1111',
+  };
+  const staff2 = staffAccounts[1] || {
+    id: makeId('staff'),
+    name: 'Kiran (Staff 2)',
+    role: 'staff' as const,
+    pin: '2222',
+  };
+  const nextAccounts = [
+    ...ws.accounts.filter((a) => a.role === 'owner'),
+    staff1,
+    staff2,
+    ...staffAccounts.slice(2),
+  ];
+
   const c1: Customer = {
     id: makeId('cust'),
     name: 'Manjunath Transport',
@@ -446,7 +740,7 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
     totalBilled: d1,
     totalPaid: 4000,
     pendingBalance: round2(d1 - 4000),
-    createdBy: 'owner',
+    createdBy: 'local_owner',
     createdAt: null,
     updatedAt: null,
   };
@@ -458,7 +752,7 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
     totalBilled: d2,
     totalPaid: d2,
     pendingBalance: 0,
-    createdBy: 'owner',
+    createdBy: staff1.id,
     createdAt: null,
     updatedAt: null,
   };
@@ -470,7 +764,7 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
     totalBilled: d3,
     totalPaid: 0,
     pendingBalance: d3,
-    createdBy: 'owner',
+    createdBy: staff2.id,
     createdAt: null,
     updatedAt: null,
   };
@@ -490,8 +784,8 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
       paymentMode: 'upi',
       date: today,
       notes: 'Full tank lorry',
-      createdBy: 'owner',
-      createdByName: ws.staffName,
+      createdBy: staff1.id,
+      createdByName: staff1.name,
       createdAt: null,
     },
     {
@@ -508,8 +802,8 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
       paymentMode: 'cash',
       date: today,
       notes: 'Can + bike',
-      createdBy: 'owner',
-      createdByName: ws.staffName,
+      createdBy: staff2.id,
+      createdByName: staff2.name,
       createdAt: null,
     },
     {
@@ -526,8 +820,8 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
       paymentMode: 'credit',
       date: yesterday,
       notes: 'Monthly account',
-      createdBy: 'owner',
-      createdByName: ws.staffName,
+      createdBy: 'local_owner',
+      createdByName: nextAccounts[0].name,
       createdAt: null,
     },
   ];
@@ -539,13 +833,14 @@ export function localSeedSampleData(ws: LocalWorkspace): LocalWorkspace {
     date: yesterday,
     tankerRef: 'TNK-8821',
     notes: 'Morning depot tanker',
-    createdBy: 'owner',
-    createdByName: ws.staffName,
+    createdBy: 'local_owner',
+    createdByName: nextAccounts[0].name,
     createdAt: null,
   };
 
   const next: LocalWorkspace = {
     ...ws,
+    accounts: nextAccounts,
     station: {
       ...ws.station,
       petrolStock: Math.max(0, round2(ws.station.petrolStock - 50)),

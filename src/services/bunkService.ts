@@ -17,6 +17,7 @@ import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { getTodayISO } from '../i18n';
 import type {
   Customer,
+  EditTransactionInput,
   FuelType,
   Language,
   PaymentMode,
@@ -175,8 +176,44 @@ export async function createStationAsOwner(params: {
   }
 }
 
+export async function createStaffInviteCode(params: {
+  stationId: string;
+  staffName: string;
+}): Promise<{ code: string }> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Not signed in');
+
+  const code = generateInviteCode();
+  const cleanStaffName = clampString(params.staffName || 'Staff', 80);
+  const path = `inviteCodes/${code}`;
+
+  try {
+    await setDoc(doc(db, 'inviteCodes', code), {
+      code,
+      stationId: params.stationId,
+      ownerUid: user.uid,
+      staffName: cleanStaffName,
+      active: true,
+      createdAt: serverTimestamp(),
+    });
+    return { code };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteStaffInviteCode(code: string): Promise<void> {
+  const path = `inviteCodes/${code}`;
+  try {
+    await deleteDoc(doc(db, 'inviteCodes', code));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export async function joinStationWithCode(params: {
   rawCode: string;
+  staffDisplayName?: string;
   language: Language;
 }): Promise<{ ok: true; stationId: string } | { ok: false }> {
   const user = auth.currentUser;
@@ -185,11 +222,11 @@ export async function joinStationWithCode(params: {
   const code = params.rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 6 || code.length > 12) return { ok: false };
 
-  let inviteData: { stationId: string; active: boolean } | null = null;
+  let inviteData: { stationId: string; active: boolean; staffName?: string } | null = null;
   try {
     const inviteSnap = await getDoc(doc(db, 'inviteCodes', code));
     if (!inviteSnap.exists()) return { ok: false };
-    inviteData = inviteSnap.data() as { stationId: string; active: boolean };
+    inviteData = inviteSnap.data() as { stationId: string; active: boolean; staffName?: string };
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, `inviteCodes/${code}`);
   }
@@ -199,14 +236,21 @@ export async function joinStationWithCode(params: {
   }
 
   const stationId = inviteData.stationId;
-  const displayName = clampString(user.displayName || user.email?.split('@')[0] || 'Staff', 80);
+  const displayName = clampString(
+    inviteData.staffName ||
+      params.staffDisplayName ||
+      user.displayName ||
+      user.email?.split('@')[0] ||
+      'Staff',
+    80
+  );
 
   // Check if user is already a member (e.g. re-joining)
   const existingMember = await getMemberRecord(stationId, user.uid);
   if (existingMember) {
     await upsertUserProfile({
       uid: user.uid,
-      displayName,
+      displayName: existingMember.displayName || displayName,
       stationId,
       language: params.language,
     });
@@ -304,6 +348,7 @@ export async function updateCustomerDetails(params: {
 
 export async function recordFuelSale(params: {
   stationId: string;
+  actorName?: string;
   customer: Customer;
   fuelType: FuelType;
   litres: number;
@@ -323,7 +368,10 @@ export async function recordFuelSale(params: {
   const totalAmount = round2(Math.max(0.01, Math.min(10000000, params.totalAmount)));
   const amountPaid = round2(Math.max(0, Math.min(totalAmount, params.amountPaid)));
   const balance = round2(Math.max(0, totalAmount - amountPaid));
-  const actorName = clampString(user.displayName || user.email?.split('@')[0] || 'Staff', 80);
+  const actorName = clampString(
+    params.actorName || user.displayName || user.email?.split('@')[0] || 'Staff',
+    80
+  );
 
   const batch = writeBatch(db);
   const txRef = doc(db, 'stations', params.stationId, 'transactions', txId);
@@ -376,6 +424,7 @@ export async function recordFuelSale(params: {
 
 export async function recordCreditPayment(params: {
   stationId: string;
+  actorName?: string;
   customer: Customer;
   amountPaid: number;
   paymentMode: 'cash' | 'upi';
@@ -387,7 +436,10 @@ export async function recordCreditPayment(params: {
 
   const txId = generateId('pay');
   const amountPaid = round2(Math.max(0.01, Math.min(10000000, params.amountPaid)));
-  const actorName = clampString(user.displayName || user.email?.split('@')[0] || 'Staff', 80);
+  const actorName = clampString(
+    params.actorName || user.displayName || user.email?.split('@')[0] || 'Staff',
+    80
+  );
 
   const batch = writeBatch(db);
   const txRef = doc(db, 'stations', params.stationId, 'transactions', txId);
@@ -422,6 +474,112 @@ export async function recordCreditPayment(params: {
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `stations/${params.stationId}/transactions/${txId}`);
+  }
+}
+
+export async function editTransactionRecord(params: {
+  stationId: string;
+  tx: Transaction;
+  updates: EditTransactionInput;
+}): Promise<void> {
+  const { stationId, tx, updates } = params;
+  const batch = writeBatch(db);
+  const txRef = doc(db, 'stations', stationId, 'transactions', tx.id);
+  const customerRef = doc(db, 'stations', stationId, 'customers', tx.customerId);
+  const stationRef = doc(db, 'stations', stationId);
+
+  if (tx.type === 'sale') {
+    const newFuelType: FuelType =
+      updates.fuelType === 'petrol' || updates.fuelType === 'diesel'
+        ? updates.fuelType
+        : tx.fuelType === 'diesel'
+          ? 'diesel'
+          : 'petrol';
+    const newLitres = round2(Math.max(0.01, Math.min(100000, updates.litres ?? tx.litres)));
+    const newRate = round2(Math.max(0, Math.min(1000, updates.rate ?? tx.rate)));
+    const newTotalAmount = round2(
+      Math.max(0.01, Math.min(10000000, updates.totalAmount ?? newLitres * newRate))
+    );
+    const newAmountPaid = round2(Math.max(0, Math.min(newTotalAmount, updates.amountPaid)));
+    const newBalance = round2(Math.max(0, newTotalAmount - newAmountPaid));
+
+    batch.update(txRef, {
+      fuelType: newFuelType,
+      litres: newLitres,
+      rate: newRate,
+      totalAmount: newTotalAmount,
+      amountPaid: newAmountPaid,
+      balance: newBalance,
+      paymentMode: updates.paymentMode,
+      date: updates.date,
+      notes: clampString(updates.notes, 200),
+    });
+
+    const deltaBilled = round2(newTotalAmount - tx.totalAmount);
+    const deltaPaid = round2(newAmountPaid - tx.amountPaid);
+    const deltaBalance = round2(newBalance - tx.balance);
+    if (deltaBilled !== 0 || deltaPaid !== 0 || deltaBalance !== 0) {
+      batch.update(customerRef, {
+        totalBilled: increment(deltaBilled),
+        totalPaid: increment(deltaPaid),
+        pendingBalance: increment(deltaBalance),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (tx.fuelType === newFuelType) {
+      const deltaLitres = round2(newLitres - tx.litres);
+      if (deltaLitres !== 0) {
+        if (newFuelType === 'petrol') {
+          batch.update(stationRef, {
+            petrolStock: increment(-deltaLitres),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.update(stationRef, {
+            dieselStock: increment(-deltaLitres),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    } else {
+      // Fuel type switched: refund old tank and deduct new tank
+      batch.update(stationRef, {
+        petrolStock: increment(tx.fuelType === 'petrol' ? tx.litres : -newLitres),
+        dieselStock: increment(tx.fuelType === 'diesel' ? tx.litres : -newLitres),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } else {
+    const newAmountPaid = round2(Math.max(0.01, Math.min(10000000, updates.amountPaid)));
+    const payMode: 'cash' | 'upi' = updates.paymentMode === 'upi' ? 'upi' : 'cash';
+
+    batch.update(txRef, {
+      amountPaid: newAmountPaid,
+      paymentMode: payMode,
+      date: updates.date,
+      notes: clampString(updates.notes, 200),
+    });
+
+    const deltaPaid = round2(newAmountPaid - tx.amountPaid);
+    if (deltaPaid !== 0) {
+      batch.update(customerRef, {
+        totalBilled: increment(0),
+        totalPaid: increment(deltaPaid),
+        pendingBalance: increment(-deltaPaid),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      `stations/${stationId}/transactions/${tx.id}`
+    );
   }
 }
 
@@ -476,6 +634,7 @@ export async function voidTransaction(params: {
 
 export async function addTankerStock(params: {
   stationId: string;
+  actorName?: string;
   fuelType: FuelType;
   litres: number;
   date: string;
@@ -487,7 +646,10 @@ export async function addTankerStock(params: {
 
   const logId = generateId('stk');
   const litres = round2(Math.max(1, Math.min(500000, params.litres)));
-  const actorName = clampString(user.displayName || user.email?.split('@')[0] || 'Staff', 80);
+  const actorName = clampString(
+    params.actorName || user.displayName || user.email?.split('@')[0] || 'Staff',
+    80
+  );
 
   const batch = writeBatch(db);
   const logRef = doc(db, 'stations', params.stationId, 'stockLogs', logId);

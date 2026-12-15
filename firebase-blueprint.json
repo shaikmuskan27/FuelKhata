@@ -59,6 +59,12 @@
         "active": {
           "type": "boolean"
         },
+        "staffName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional assigned staff name for personal staff invite codes."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -228,7 +234,7 @@
     },
     "Transaction": {
       "title": "Transaction",
-      "description": "Immutable daily fuel sale entry or credit payment receipt linked to a customer.",
+      "description": "Daily fuel sale entry or credit payment receipt linked to a customer. Staff can create and read only their own entries; Owner can read, edit, and delete all entries.",
       "type": "object",
       "properties": {
         "type": {

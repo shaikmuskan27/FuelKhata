@@ -41,6 +41,22 @@ export interface StationMember {
   addedAt: Timestamp | null;
 }
 
+export interface StaffInvite {
+  code: string;
+  stationId: string;
+  ownerUid: string;
+  staffName: string;
+  active: boolean;
+  createdAt: Timestamp | null;
+}
+
+export interface LocalStaffAccount {
+  id: string;
+  name: string;
+  role: UserRole;
+  pin: string;
+}
+
 export interface Customer {
   id: string;
   name: string;
@@ -71,6 +87,17 @@ export interface Transaction {
   createdBy: string;
   createdByName: string;
   createdAt: Timestamp | null;
+}
+
+export interface EditTransactionInput {
+  fuelType?: FuelType;
+  litres?: number;
+  rate?: number;
+  totalAmount?: number;
+  amountPaid: number;
+  paymentMode: PaymentMode;
+  date: string;
+  notes: string;
 }
 
 export interface StockLog {
@@ -116,6 +143,7 @@ export interface BunkActions {
     date: string;
     notes: string;
   }) => Promise<void>;
+  editTransaction: (tx: Transaction, updates: EditTransactionInput) => Promise<void>;
   voidTransaction: (tx: Transaction) => Promise<void>;
   addTankerStock: (params: {
     fuelType: FuelType;
@@ -134,7 +162,8 @@ export interface BunkActions {
     dieselCapacity: number;
     lowStockThreshold: number;
   }) => Promise<void>;
+  addStaffAccount: (params: { name: string; pin?: string }) => Promise<{ code?: string; id?: string }>;
   removeStaff: (memberUid: string) => Promise<void>;
+  removeStaffInvite: (code: string) => Promise<void>;
   seedSample: () => Promise<void>;
 }
-
