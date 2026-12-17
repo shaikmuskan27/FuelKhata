@@ -3,12 +3,15 @@ import {
   Check,
   ChevronRight,
   Copy,
-  Download,
+  FileDown,
+  FileText,
   Edit3,
   Filter,
   Printer,
   Trash2,
+  User,
   Users,
+  X,
 } from 'lucide-react';
 import {
   formatLitres,
@@ -17,6 +20,7 @@ import {
   getTodayISO,
   type Translations,
 } from '../i18n';
+import { generateCustomerReportPdf, generateMasterReportPdf } from '../services/pdfReport';
 import type { BunkActions, Customer, Station, StockLog, Transaction, UserRole } from '../types';
 import type { StaffFilterOption } from './DashboardView';
 import { EditTransactionModal } from './EditTransactionModal';
@@ -65,11 +69,52 @@ interface StaffBreakdownRow {
 }
 
 function getYesterdayISO(): string {
+  return shiftDaysISO(1);
+}
+
+function shiftDaysISO(daysAgo: number): string {
   const d = new Date();
-  d.setDate(d.getDate() - 1);
+  d.setDate(d.getDate() - daysAgo);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
     d.getDate()
   ).padStart(2, '0')}`;
+}
+
+function buildDailyRows(txs: Transaction[]) {
+  const byDayMap = new Map<
+    string,
+    {
+      date: string;
+      count: number;
+      petrolL: number;
+      dieselL: number;
+      sales: number;
+      collected: number;
+    }
+  >();
+
+  for (const tx of txs) {
+    const cur = byDayMap.get(tx.date) || {
+      date: tx.date,
+      count: 0,
+      petrolL: 0,
+      dieselL: 0,
+      sales: 0,
+      collected: 0,
+    };
+    cur.count += 1;
+    if (tx.type === 'sale') {
+      cur.sales += tx.totalAmount;
+      cur.collected += tx.amountPaid;
+      if (tx.fuelType === 'petrol') cur.petrolL += tx.litres;
+      if (tx.fuelType === 'diesel') cur.dieselL += tx.litres;
+    } else {
+      cur.collected += tx.amountPaid;
+    }
+    byDayMap.set(tx.date, cur);
+  }
+
+  return Array.from(byDayMap.values()).sort((a, b) => b.date.localeCompare(a.date));
 }
 
 function summarize(txs: Transaction[], logs: StockLog[]): SummaryTotals {
@@ -124,19 +169,6 @@ function summarize(txs: Transaction[], logs: StockLog[]): SummaryTotals {
   return out;
 }
 
-function downloadCsv(filename: string, rows: string[][]) {
-  const csv = rows
-    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-    .join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 export function ReportsView({
   station,
   role,
@@ -155,6 +187,16 @@ export function ReportsView({
   const [staffFilter, setStaffFilter] = useState<string>('all');
   const [staffScope, setStaffScope] = useState<'all' | 'daily' | 'monthly'>('all');
   const [copied, setCopied] = useState(false);
+
+  // PDF Export Modal state
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
+  const [pdfReportKind, setPdfReportKind] = useState<'master' | 'customer'>('master');
+  const [pdfCustomerId, setPdfCustomerId] = useState<string>('');
+  const [pdfRangePreset, setPdfRangePreset] = useState<
+    'default' | 'last_week' | 'last_month' | 'last_year' | 'custom'
+  >('default');
+  const [pdfFromDate, setPdfFromDate] = useState<string>(shiftDaysISO(6));
+  const [pdfToDate, setPdfToDate] = useState<string>(getTodayISO());
 
   // Owner-only Edit & Delete state
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -414,63 +456,204 @@ export function ReportsView({
     }
   }
 
-  function handleExportCsv() {
-    if (activeTab === 'pending' && role === 'owner') {
-      downloadCsv(`pending-balances-${getTodayISO()}.csv`, [
-        ['Customer', 'Phone', 'Vehicle', 'Total Billed', 'Total Paid', 'Pending Balance'],
-        ...pendingCustomers.map((c) => [
-          c.name,
-          c.phone,
-          c.vehicleNo,
-          String(c.totalBilled),
-          String(c.totalPaid),
-          String(c.pendingBalance),
-        ]),
-      ]);
+  function openPdfModal() {
+    if (!pdfCustomerId && customers.length > 0) {
+      setPdfCustomerId(customers[0].id);
+    }
+    setPdfModalOpen(true);
+  }
+
+  function applyRangePreset(preset: 'default' | 'last_week' | 'last_month' | 'last_year' | 'custom') {
+    setPdfRangePreset(preset);
+    if (preset === 'last_week') {
+      setPdfFromDate(shiftDaysISO(6));
+      setPdfToDate(todayISO);
+    } else if (preset === 'last_month') {
+      setPdfFromDate(shiftDaysISO(29));
+      setPdfToDate(todayISO);
+    } else if (preset === 'last_year') {
+      setPdfFromDate(shiftDaysISO(364));
+      setPdfToDate(todayISO);
+    }
+  }
+
+  function handleGeneratePdf(e: React.FormEvent) {
+    e.preventDefault();
+    const rangeStart = pdfFromDate <= pdfToDate ? pdfFromDate : pdfToDate;
+    const rangeEnd = pdfFromDate <= pdfToDate ? pdfToDate : pdfFromDate;
+
+    if (pdfReportKind === 'master') {
+      let customPeriod:
+        | {
+            title: string;
+            periodText: string;
+            fileSuffix: string;
+            txs: Transaction[];
+            totals: SummaryTotals;
+            byDay: ReturnType<typeof buildDailyRows>;
+            logs: StockLog[];
+            staffRows?: StaffBreakdownRow[];
+            staffOverall?: SummaryTotals;
+          }
+        | undefined;
+
+      if (activeTab !== 'pending' && pdfRangePreset !== 'default') {
+        const rangeTxs = filteredTxBase.filter(
+          (tx) => tx.date >= rangeStart && tx.date <= rangeEnd
+        );
+        const rangeLogs = filteredLogsBase.filter(
+          (l) => l.date >= rangeStart && l.date <= rangeEnd
+        );
+        const presetTitle =
+          pdfRangePreset === 'last_week'
+            ? 'Master Report (Last Week)'
+            : pdfRangePreset === 'last_month'
+              ? 'Master Report (Last Month)'
+              : pdfRangePreset === 'last_year'
+                ? 'Master Report (Last Year)'
+                : 'Master Report (Custom Range)';
+
+        // Compute staff breakdown for the selected range too (if on Staff tab)
+        let staffRowsRange: StaffBreakdownRow[] | undefined;
+        let staffOverallRange: SummaryTotals | undefined;
+        if (activeTab === 'staff' && role === 'owner') {
+          const allRangeTxs = transactions.filter(
+            (tx) => tx.date >= rangeStart && tx.date <= rangeEnd
+          );
+          const sMap = new Map<
+            string,
+            {
+              staffId: string;
+              staffName: string;
+              entriesCount: number;
+              petrolLitres: number;
+              dieselLitres: number;
+              totalSales: number;
+              collected: number;
+              creditAdded: number;
+              paymentsRecovered: number;
+            }
+          >();
+          for (const opt of staffOptions) {
+            sMap.set(opt.id, {
+              staffId: opt.id,
+              staffName: opt.name,
+              entriesCount: 0,
+              petrolLitres: 0,
+              dieselLitres: 0,
+              totalSales: 0,
+              collected: 0,
+              creditAdded: 0,
+              paymentsRecovered: 0,
+            });
+          }
+          for (const tx of allRangeTxs) {
+            const cur = sMap.get(tx.createdBy) || {
+              staffId: tx.createdBy,
+              staffName: tx.createdByName || 'Staff',
+              entriesCount: 0,
+              petrolLitres: 0,
+              dieselLitres: 0,
+              totalSales: 0,
+              collected: 0,
+              creditAdded: 0,
+              paymentsRecovered: 0,
+            };
+            cur.entriesCount += 1;
+            if (tx.type === 'sale') {
+              cur.totalSales += tx.totalAmount;
+              cur.collected += tx.amountPaid;
+              cur.creditAdded += tx.balance;
+              if (tx.fuelType === 'petrol') cur.petrolLitres += tx.litres;
+              if (tx.fuelType === 'diesel') cur.dieselLitres += tx.litres;
+            } else {
+              cur.collected += tx.amountPaid;
+              cur.paymentsRecovered += tx.amountPaid;
+            }
+            sMap.set(tx.createdBy, cur);
+          }
+          staffRowsRange = Array.from(sMap.values())
+            .map((r) => ({
+              staffId: r.staffId,
+              staffName: r.staffName,
+              entriesCount: r.entriesCount,
+              petrolLitres: r.petrolLitres,
+              dieselLitres: r.dieselLitres,
+              totalLitres: r.petrolLitres + r.dieselLitres,
+              totalSales: r.totalSales,
+              collected: r.collected,
+              pending: Math.max(
+                0,
+                Math.round((r.creditAdded - r.paymentsRecovered) * 100) / 100
+              ),
+            }))
+            .sort((a, b) => b.totalSales - a.totalSales || a.staffName.localeCompare(b.staffName));
+          staffOverallRange = summarize(allRangeTxs, []);
+        }
+
+        customPeriod = {
+          title: presetTitle,
+          periodText: `From ${rangeStart} to ${rangeEnd}`,
+          fileSuffix: `${rangeStart}-to-${rangeEnd}`,
+          txs: rangeTxs,
+          totals: summarize(rangeTxs, rangeLogs),
+          byDay: buildDailyRows(rangeTxs),
+          logs: rangeLogs,
+          staffRows: staffRowsRange,
+          staffOverall: staffOverallRange,
+        };
+      }
+
+      generateMasterReportPdf({
+        station,
+        role,
+        activeTab,
+        selectedDate,
+        selectedMonth,
+        staffScope,
+        staffLabel: activeStaffLabel,
+        dailyTxs: dailyData.txs,
+        dailyTotals: dailyData.totals,
+        monthlyTxs: monthlyData.txs,
+        monthlyByDay: monthlyData.byDay,
+        monthlyTotals: monthlyData.totals,
+        staffRows: staffBreakdown.rows,
+        staffOverall: staffBreakdown.overall,
+        pendingCustomers,
+        totalPendingSum,
+        stockLogs: filteredLogsBase,
+        customPeriod,
+      });
+      setPdfModalOpen(false);
       return;
     }
 
-    if (activeTab === 'staff' && role === 'owner') {
-      const label =
-        staffScope === 'daily'
-          ? selectedDate
-          : staffScope === 'monthly'
-            ? selectedMonth
-            : 'all-time';
-      downloadCsv(`fuelkhata-staff-report-${label}.csv`, [
-        ['Staff Name', 'Entries', 'Petrol (L)', 'Diesel (L)', 'Total Litres', 'Total Sales', 'Collected', 'Pending'],
-        ...staffBreakdown.rows.map((r) => [
-          r.staffName,
-          String(r.entriesCount),
-          String(r.petrolLitres),
-          String(r.dieselLitres),
-          String(r.totalLitres),
-          String(r.totalSales),
-          String(r.collected),
-          String(r.pending),
-        ]),
-      ]);
-      return;
+    const customer = customers.find((c) => c.id === pdfCustomerId);
+    if (!customer) return;
+
+    const baseCustomerTxs = filteredTxBase.filter((tx) => tx.customerId === customer.id);
+    let scopedTxs = baseCustomerTxs;
+    let periodLabel = 'All Time (Full History)';
+    let fileSuffix = 'all-time';
+
+    if (pdfRangePreset !== 'default') {
+      scopedTxs = baseCustomerTxs.filter(
+        (tx) => tx.date >= rangeStart && tx.date <= rangeEnd
+      );
+      periodLabel = `From ${rangeStart} to ${rangeEnd}`;
+      fileSuffix = `${rangeStart}-to-${rangeEnd}`;
     }
 
-    const list = activeTab === 'daily' ? dailyData.txs : monthlyData.txs;
-    const label = activeTab === 'daily' ? selectedDate : selectedMonth;
-    downloadCsv(`fuelkhata-${activeTab}-${label}.csv`, [
-      ['Date', 'Type', 'Customer', 'Staff Name', 'Fuel', 'Litres', 'Rate', 'Total', 'Paid', 'Balance', 'Mode'],
-      ...list.map((tx) => [
-        tx.date,
-        tx.type,
-        tx.customerName,
-        tx.createdByName,
-        tx.fuelType,
-        String(tx.litres),
-        String(tx.rate),
-        String(tx.totalAmount),
-        String(tx.amountPaid),
-        String(tx.balance),
-        tx.paymentMode,
-      ]),
-    ]);
+    generateCustomerReportPdf({
+      station,
+      role,
+      currentUserName,
+      customer,
+      transactions: scopedTxs,
+      periodLabel,
+      fileSuffix,
+    });
+    setPdfModalOpen(false);
   }
 
   const activeTotals = activeTab === 'daily' ? dailyData.totals : monthlyData.totals;
@@ -529,11 +712,11 @@ export function ReportsView({
 
           <button
             type="button"
-            onClick={handleExportCsv}
-            className="min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center gap-2 whitespace-nowrap"
+            onClick={openPdfModal}
+            className="min-h-[44px] px-4 rounded-xl bg-[#0B5ED7] hover:bg-blue-700 text-white font-bold text-sm flex items-center gap-2 whitespace-nowrap"
           >
-            <Download className="w-4 h-4" />
-            <span>{t.exportCsv}</span>
+            <FileDown className="w-4 h-4" />
+            <span>{t.exportPdf}</span>
           </button>
         </div>
       </div>
@@ -1069,6 +1252,190 @@ export function ReportsView({
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* PDF Report Selector Modal: Master Report PDF vs Individual Customer PDF */}
+      {pdfModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
+          <form
+            onSubmit={handleGeneratePdf}
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-3xl p-6 space-y-5 shadow-xl"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-[#0B5ED7]" />
+                <h2 className="text-lg font-extrabold text-slate-900">{t.downloadPdfTitle}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPdfModalOpen(false)}
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3">
+              <button
+                type="button"
+                onClick={() => setPdfReportKind('master')}
+                className={`p-4 rounded-2xl border-2 text-left transition-colors flex items-start gap-3 ${
+                  pdfReportKind === 'master'
+                    ? 'border-[#0B5ED7] bg-blue-50/70'
+                    : 'border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    pdfReportKind === 'master'
+                      ? 'bg-[#0B5ED7] text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-base font-extrabold text-slate-900">{t.masterReportPdf}</p>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    {t.masterReportDesc}
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPdfReportKind('customer')}
+                className={`p-4 rounded-2xl border-2 text-left transition-colors flex items-start gap-3 ${
+                  pdfReportKind === 'customer'
+                    ? 'border-[#0B5ED7] bg-blue-50/70'
+                    : 'border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    pdfReportKind === 'customer'
+                      ? 'bg-[#0B5ED7] text-white'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  <User className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-base font-extrabold text-slate-900">{t.customerReportPdf}</p>
+                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                    {t.customerReportDesc}
+                  </p>
+                </div>
+              </button>
+            </div>
+
+            {pdfReportKind === 'customer' && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  {t.selectCustomerForPdf}
+                </label>
+                {customers.length === 0 ? (
+                  <p className="text-sm text-red-600 font-medium">No customers added yet.</p>
+                ) : (
+                  <select
+                    required
+                    value={pdfCustomerId}
+                    onChange={(e) => setPdfCustomerId(e.target.value)}
+                    className="w-full min-h-[48px] px-3.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                  >
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                        {c.vehicleNo ? ` (${c.vehicleNo})` : ''} — {t.pendingLabel}:{' '}
+                        {formatRupees(c.pendingBalance)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+
+            {/* Date Range Presets + Custom From/To Date Picker */}
+            {(pdfReportKind === 'customer' || activeTab !== 'pending') && (
+              <div className="space-y-3 pt-1">
+                <label className="block text-xs font-bold text-slate-700">Date Range</label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        key: 'default',
+                        label: pdfReportKind === 'customer' ? 'All Time' : 'Current View',
+                      },
+                      { key: 'last_week', label: 'Last Week' },
+                      { key: 'last_month', label: 'Last Month' },
+                      { key: 'last_year', label: 'Last Year' },
+                      { key: 'custom', label: 'Custom (From - To)' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => applyRangePreset(opt.key)}
+                      className={`min-h-[42px] px-3 rounded-xl border text-xs font-bold transition-colors ${
+                        opt.key === 'custom' ? 'col-span-2 sm:col-span-2' : ''
+                      } ${
+                        pdfRangePreset === opt.key
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {pdfRangePreset !== 'default' && (
+                  <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        From Date
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={pdfFromDate}
+                        onChange={(e) => {
+                          setPdfFromDate(e.target.value);
+                          setPdfRangePreset('custom');
+                        }}
+                        className="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white font-num font-bold text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        To Date
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={pdfToDate}
+                        onChange={(e) => {
+                          setPdfToDate(e.target.value);
+                          setPdfRangePreset('custom');
+                        }}
+                        className="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white font-num font-bold text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={pdfReportKind === 'customer' && (!pdfCustomerId || customers.length === 0)}
+              className="w-full min-h-[52px] rounded-2xl bg-[#0B5ED7] hover:bg-blue-700 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              <FileDown className="w-5 h-5" />
+              <span>{t.generatePdfBtn}</span>
+            </button>
+          </form>
         </div>
       )}
 

@@ -135,7 +135,16 @@ export type DictKey =
   | 'creditGiven'
   | 'paymentsRecovered'
   | 'stockReceived'
-  | 'exportCsv'
+  | 'exportPdf'
+  | 'downloadPdfTitle'
+  | 'masterReportPdf'
+  | 'masterReportDesc'
+  | 'customerReportPdf'
+  | 'customerReportDesc'
+  | 'selectCustomerForPdf'
+  | 'allHistory'
+  | 'currentPeriod'
+  | 'generatePdfBtn'
   | 'copySummary'
   | 'summaryCopied'
   | 'entriesCount'
@@ -294,7 +303,16 @@ const en: Translations = {
   creditGiven: 'Credit Added',
   paymentsRecovered: 'Old Dues Collected',
   stockReceived: 'Tanker Stock',
-  exportCsv: 'Download CSV',
+  exportPdf: 'Download PDF',
+  downloadPdfTitle: 'Generate PDF Report',
+  masterReportPdf: 'Master Report PDF',
+  masterReportDesc: 'Complete summary & all entries for the current report view',
+  customerReportPdf: 'Individual Customer PDF',
+  customerReportDesc: 'Statement & entry history for one selected customer',
+  selectCustomerForPdf: 'Choose Customer',
+  allHistory: 'All Dates (Full History)',
+  currentPeriod: 'Selected Date / Month Only',
+  generatePdfBtn: 'Generate & Download PDF',
   copySummary: 'Copy Summary',
   summaryCopied: 'Copied!',
   entriesCount: 'entries',
@@ -405,7 +423,16 @@ const kn: Partial<Translations> = {
   dailyReport: 'ದೈನಂದಿನ',
   monthlyReport: 'ಮಾಸಿಕ',
   pendingListReport: 'ಬಾಕಿ ಪಟ್ಟಿ',
-  exportCsv: 'CSV ಡೌನ್‌ಲೋಡ್',
+  exportPdf: 'PDF ಡೌನ್‌ಲೋಡ್',
+  downloadPdfTitle: 'PDF ವರದಿ ರಚಿಸಿ',
+  masterReportPdf: 'ಮಾಸ್ಟರ್ ರಿಪೋರ್ಟ್ PDF',
+  masterReportDesc: 'ಪ್ರಸ್ತುತ ವರದಿಯ ಸಂಪೂರ್ಣ ಸಾರಾಂಶ ಮತ್ತು ಎಲ್ಲಾ ಎಂಟ್ರಿಗಳು',
+  customerReportPdf: 'ಪ್ರತ್ಯೇಕ ಗ್ರಾಹಕರ PDF',
+  customerReportDesc: 'ಆಯ್ದ ಒಬ್ಬ ಗ್ರಾಹಕರ ಪೂರ್ಣ ವಹಿವಾಟು ಮತ್ತು ಬಾಕಿ ವಿವರ',
+  selectCustomerForPdf: 'ಗ್ರಾಹಕರನ್ನು ಆಯ್ಕೆಮಾಡಿ',
+  allHistory: 'ಎಲ್ಲಾ ದಿನಾಂಕಗಳು (ಪೂರ್ಣ ಇತಿಹಾಸ)',
+  currentPeriod: 'ಆಯ್ದ ದಿನಾಂಕ / ತಿಂಗಳು ಮಾತ್ರ',
+  generatePdfBtn: 'PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ',
   copySummary: 'ಸಾರಾಂಶ ಕಾಪಿ',
   staffName: 'ಸಿಬ್ಬಂದಿ ಹೆಸರು',
   allStaff: 'ಎಲ್ಲಾ ಸಿಬ್ಬಂದಿ',
@@ -475,6 +502,16 @@ const hi: Partial<Translations> = {
   dailyReport: 'दैनिक',
   monthlyReport: 'मासिक',
   pendingListReport: 'बकाया सूची',
+  exportPdf: 'PDF डाउनलोड',
+  downloadPdfTitle: 'PDF रिपोर्ट बनाएं',
+  masterReportPdf: 'मास्टर रिपोर्ट PDF',
+  masterReportDesc: 'मौजूदा रिपोर्ट का पूरा विवरण और सभी एंट्री',
+  customerReportPdf: 'ग्राहक रिपोर्ट PDF',
+  customerReportDesc: 'चुने हुए एक ग्राहक का पूरा खाता और बकाया विवरण',
+  selectCustomerForPdf: 'ग्राहक चुनें',
+  allHistory: 'सभी तारीखें (पूरा इतिहास)',
+  currentPeriod: 'केवल चुना हुआ दिन / महीना',
+  generatePdfBtn: 'PDF डाउनलोड करें',
   staffName: 'स्टाफ नाम',
   allStaff: 'सभी स्टाफ',
   staffReport: 'स्टाफ रिपोर्ट',
