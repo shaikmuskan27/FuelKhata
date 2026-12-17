@@ -1390,7 +1390,7 @@ export function ReportsView({
                   ))}
                 </div>
 
-                {pdfRangePreset !== 'default' && (
+                {pdfRangePreset === 'custom' && (
                   <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
@@ -1400,10 +1400,7 @@ export function ReportsView({
                         type="date"
                         required
                         value={pdfFromDate}
-                        onChange={(e) => {
-                          setPdfFromDate(e.target.value);
-                          setPdfRangePreset('custom');
-                        }}
+                        onChange={(e) => setPdfFromDate(e.target.value)}
                         className="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white font-num font-bold text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
                       />
                     </div>
@@ -1415,10 +1412,7 @@ export function ReportsView({
                         type="date"
                         required
                         value={pdfToDate}
-                        onChange={(e) => {
-                          setPdfToDate(e.target.value);
-                          setPdfRangePreset('custom');
-                        }}
+                        onChange={(e) => setPdfToDate(e.target.value)}
                         className="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white font-num font-bold text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
                       />
                     </div>
