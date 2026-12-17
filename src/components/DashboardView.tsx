@@ -179,7 +179,7 @@ export function DashboardView({
     <div className="space-y-6">
       {/* Owner Staff Filter Bar */}
       {role === 'owner' && (
-        <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 px-3.5 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
             <Filter className="w-4 h-4 text-[#0B5ED7] shrink-0" />
             <span>{t.staffName}:</span>
@@ -189,7 +189,7 @@ export function DashboardView({
               aria-label="Filter by staff"
               value={staffFilter}
               onChange={(e) => setStaffFilter(e.target.value)}
-              className="min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+              className="flex-1 sm:flex-initial min-w-[140px] min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
             >
               <option value="all">{t.allStaff}</option>
               {staffOptions.map((s) => (
@@ -248,81 +248,81 @@ export function DashboardView({
           <p className="text-xs font-bold text-slate-500">
             {currentUserName} · {t.onlyYourEntriesNote}
           </p>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-              <p className="text-xs sm:text-sm font-semibold text-slate-600">{t.myEntries}</p>
-              <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold font-num text-slate-900">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 truncate">{t.myEntries}</p>
+              <p className="mt-1 text-xl sm:text-3xl font-extrabold font-num text-slate-900 truncate">
                 {metrics.totalEntriesCount}
               </p>
-              <p className="mt-1 text-xs font-num text-slate-500">
+              <p className="mt-1 text-[11px] sm:text-xs font-num text-slate-500 truncate">
                 {metrics.todayTx.length} today · {today}
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-              <p className="text-xs sm:text-sm font-semibold text-slate-600">{t.myTotalSales}</p>
-              <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold font-num text-slate-900">
+            <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 truncate">{t.myTotalSales}</p>
+              <p className="mt-1 text-xl sm:text-3xl font-extrabold font-num text-slate-900 truncate">
                 {formatRupees(metrics.overallSales)}
               </p>
-              <p className="mt-1 text-xs font-num text-slate-500">
+              <p className="mt-1 text-[11px] sm:text-xs font-num text-slate-500 truncate">
                 {t.todaySales}: {formatRupees(metrics.todaySales)}
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-              <p className="text-xs sm:text-sm font-semibold text-slate-600">{t.myCollected}</p>
-              <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold font-num text-emerald-700">
+            <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 truncate">{t.myCollected}</p>
+              <p className="mt-1 text-xl sm:text-3xl font-extrabold font-num text-emerald-700 truncate">
                 {formatRupees(metrics.overallCollected)}
               </p>
-              <p className="mt-1 text-xs font-num text-slate-500">
+              <p className="mt-1 text-[11px] sm:text-xs font-num text-slate-500 truncate">
                 {t.cash} {formatRupees(metrics.overallCash)} · {t.upi}{' '}
                 {formatRupees(metrics.overallUpi)}
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-              <p className="text-xs sm:text-sm font-semibold text-slate-600">{t.myPending}</p>
+            <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 min-w-0">
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 truncate">{t.myPending}</p>
               <p
-                className={`mt-1.5 text-2xl sm:text-3xl font-extrabold font-num ${
+                className={`mt-1 text-xl sm:text-3xl font-extrabold font-num truncate ${
                   metrics.scopedPending > 0 ? 'text-red-600' : 'text-slate-900'
                 }`}
               >
                 {formatRupees(metrics.scopedPending)}
               </p>
-              <p className="mt-1 text-xs font-num text-slate-500">
+              <p className="mt-1 text-[11px] sm:text-xs font-num text-slate-500 truncate">
                 {t.creditGiven}: {formatRupees(metrics.creditAdded)}
               </p>
             </div>
           </div>
         </section>
       ) : (
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-            <p className="text-xs sm:text-sm font-semibold text-slate-600">{t.overallEntries}</p>
-            <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold font-num text-slate-900">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 min-w-0">
+            <p className="text-xs sm:text-sm font-semibold text-slate-600 truncate">{t.overallEntries}</p>
+            <p className="mt-1 text-xl sm:text-3xl font-extrabold font-num text-slate-900 truncate">
               {metrics.totalEntriesCount}
             </p>
-            <p className="mt-1 text-xs font-num text-slate-500">
+            <p className="mt-1 text-[11px] sm:text-xs font-num text-slate-500 truncate">
               {metrics.todayTx.length} today · {today}
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-            <p className="text-xs sm:text-sm font-semibold text-slate-600">{t.todaySales}</p>
-            <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold font-num text-slate-900">
+          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 min-w-0">
+            <p className="text-xs sm:text-sm font-semibold text-slate-600 truncate">{t.todaySales}</p>
+            <p className="mt-1 text-xl sm:text-3xl font-extrabold font-num text-slate-900 truncate">
               {formatRupees(metrics.todaySales)}
             </p>
-            <p className="mt-1 text-xs font-num text-slate-500">
+            <p className="mt-1 text-[11px] sm:text-xs font-num text-slate-500 truncate">
               Total: {formatRupees(metrics.overallSales)}
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-            <p className="text-xs sm:text-sm font-semibold text-slate-600">{t.collectedToday}</p>
-            <p className="mt-1.5 text-2xl sm:text-3xl font-extrabold font-num text-emerald-700">
+          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 min-w-0">
+            <p className="text-xs sm:text-sm font-semibold text-slate-600 truncate">{t.collectedToday}</p>
+            <p className="mt-1 text-xl sm:text-3xl font-extrabold font-num text-emerald-700 truncate">
               {formatRupees(metrics.collectedToday)}
             </p>
-            <p className="mt-1 text-xs font-num text-slate-500">
+            <p className="mt-1 text-[11px] sm:text-xs font-num text-slate-500 truncate">
               {t.cash} {formatRupees(metrics.cashToday)} · {t.upi} {formatRupees(metrics.upiToday)}
             </p>
           </div>
@@ -330,17 +330,17 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onNavigate('customers')}
-            className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 text-left hover:border-slate-300 transition-colors"
+            className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-5 text-left hover:border-slate-300 transition-colors min-w-0"
           >
-            <p className="text-xs sm:text-sm font-semibold text-slate-600">{t.totalPendingAll}</p>
+            <p className="text-xs sm:text-sm font-semibold text-slate-600 truncate">{t.totalPendingAll}</p>
             <p
-              className={`mt-1.5 text-2xl sm:text-3xl font-extrabold font-num ${
+              className={`mt-1 text-xl sm:text-3xl font-extrabold font-num truncate ${
                 displayedPending > 0 ? 'text-red-600' : 'text-slate-900'
               }`}
             >
               {formatRupees(displayedPending)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-[11px] sm:text-xs text-slate-500 truncate">
               {showingAllStaff
                 ? `${metrics.pendingCustomers.length} ${t.customersCount}`
                 : `${t.creditGiven}: ${formatRupees(metrics.creditAdded)}`}
@@ -350,33 +350,33 @@ export function DashboardView({
       )}
 
       {/* Big Quick Action Buttons */}
-      <section className="space-y-3">
+      <section className="space-y-2.5 sm:space-y-3">
         <h2 className="text-sm font-bold text-slate-600">{t.quickActions}</h2>
         <div
-          className={`grid gap-3 ${
+          className={`grid gap-2.5 sm:gap-3 ${
             role === 'owner' ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'
           }`}
         >
           <button
             type="button"
             onClick={() => onNavigate('entry')}
-            className="min-h-[68px] p-4 rounded-2xl bg-[#0B5ED7] hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-base flex items-center justify-center gap-2.5 transition-all"
+            className="min-h-[60px] sm:min-h-[68px] p-3 sm:p-4 rounded-2xl bg-[#0B5ED7] hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2 sm:gap-2.5 transition-all"
           >
-            <PlusCircle className="w-6 h-6 shrink-0" />
-            <span className="whitespace-nowrap">{t.navNewEntry}</span>
+            <PlusCircle className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
+            <span className="leading-tight text-center">{t.navNewEntry}</span>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('customers')}
-            className="min-h-[68px] p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-900 font-bold text-base flex items-center justify-center gap-2.5 transition-all"
+            className="min-h-[60px] sm:min-h-[68px] p-3 sm:p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-900 font-bold text-sm sm:text-base flex items-center justify-center gap-2 sm:gap-2.5 transition-all"
           >
             {role === 'staff' ? (
-              <Wallet className="w-6 h-6 text-emerald-600 shrink-0" />
+              <Wallet className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600 shrink-0" />
             ) : (
-              <Users className="w-6 h-6 text-[#0B5ED7] shrink-0" />
+              <Users className="w-5 h-5 sm:w-6 sm:h-6 text-[#0B5ED7] shrink-0" />
             )}
-            <span className="whitespace-nowrap">
+            <span className="leading-tight text-center">
               {role === 'staff' ? t.receivePayment : t.navCustomers}
             </span>
           </button>
@@ -385,20 +385,20 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate('stock')}
-              className="min-h-[68px] p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-900 font-bold text-base flex items-center justify-center gap-2.5 transition-all"
+              className="min-h-[60px] sm:min-h-[68px] p-3 sm:p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-900 font-bold text-sm sm:text-base flex items-center justify-center gap-2 sm:gap-2.5 transition-all"
             >
-              <Truck className="w-6 h-6 text-amber-600 shrink-0" />
-              <span className="whitespace-nowrap">{t.addStock}</span>
+              <Truck className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600 shrink-0" />
+              <span className="leading-tight text-center">{t.addStock}</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => onNavigate('reports')}
-            className="min-h-[68px] p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-900 font-bold text-base flex items-center justify-center gap-2.5 transition-all"
+            className="min-h-[60px] sm:min-h-[68px] p-3 sm:p-4 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-slate-900 font-bold text-sm sm:text-base flex items-center justify-center gap-2 sm:gap-2.5 transition-all"
           >
-            <BarChart3 className="w-6 h-6 text-emerald-700 shrink-0" />
-            <span className="whitespace-nowrap">{t.viewReports}</span>
+            <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-700 shrink-0" />
+            <span className="leading-tight text-center">{t.viewReports}</span>
           </button>
         </div>
       </section>
@@ -506,8 +506,8 @@ export function DashboardView({
       {role === 'owner' ? (
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
-              <div>
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="min-w-0">
                 <h2 className="text-base font-bold text-slate-900">
                   Recent Entries ({activeTransactions.length})
                 </h2>
@@ -518,7 +518,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('reports')}
-                className="text-sm font-semibold text-[#0B5ED7] hover:underline whitespace-nowrap"
+                className="text-sm font-semibold text-[#0B5ED7] hover:underline whitespace-nowrap shrink-0"
               >
                 {t.viewReports}
               </button>
@@ -527,112 +527,212 @@ export function DashboardView({
             {activeTransactions.length === 0 ? (
               <div className="p-8 text-center text-sm text-slate-500">{t.noTransactionsYet}</div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
-                      <th className="py-3 px-4">{t.date}</th>
-                      <th className="py-3 px-4">Customer</th>
-                      <th className="py-3 px-4">{t.staffName}</th>
-                      <th className="py-3 px-4 text-right">{t.totalAmount}</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm">
-                    {activeTransactions.slice(0, 12).map((tx) => (
-                      <tr key={tx.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-num text-xs font-semibold text-slate-600 whitespace-nowrap">
-                          {tx.date}
-                        </td>
-                        <td className="py-3 px-4 min-w-[140px]">
-                          <button
-                            type="button"
-                            onClick={() => onOpenCustomer(tx.customerId)}
-                            className="text-left hover:text-[#0B5ED7]"
-                          >
-                            <p className="font-bold text-slate-900 leading-tight">
-                              {tx.customerName}
-                            </p>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              {tx.type === 'sale'
-                                ? `${tx.fuelType === 'petrol' ? t.petrol : t.diesel} · ${formatLitres(
-                                    tx.litres,
-                                    t.litresShort
-                                  )} · ${tx.paymentMode.toUpperCase()}`
-                                : `${t.paymentReceivedLabel} · ${tx.paymentMode.toUpperCase()}`}
-                            </p>
-                          </button>
-                        </td>
-                        <td className="py-3 px-4 font-semibold text-slate-700 whitespace-nowrap">
-                          {tx.createdByName}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
+              <>
+                {/* Mobile Card List (clean, zero horizontal scroll) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {activeTransactions.slice(0, 12).map((tx) => (
+                    <div key={tx.id} className="px-4 py-3.5 space-y-1.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => onOpenCustomer(tx.customerId)}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <p className="text-base font-bold text-slate-900 truncate">
+                            {tx.customerName}
+                          </p>
+                        </button>
+                        <div className="text-right shrink-0">
                           {tx.type === 'sale' ? (
-                            <>
-                              <p className="font-num font-bold text-slate-900">
-                                {formatRupees(tx.totalAmount)}
-                              </p>
-                              {tx.balance > 0 ? (
-                                <p className="text-xs font-num font-semibold text-red-600">
-                                  {t.pendingLabel} {formatRupees(tx.balance)}
-                                </p>
-                              ) : (
-                                <p className="text-xs font-semibold text-emerald-700">
-                                  {t.clearedLabel}
-                                </p>
-                              )}
-                            </>
+                            <p className="text-base font-extrabold font-num text-slate-900 whitespace-nowrap">
+                              {formatRupees(tx.totalAmount)}
+                            </p>
                           ) : (
-                            <p className="font-num font-bold text-emerald-700">
+                            <p className="text-base font-extrabold font-num text-emerald-700 whitespace-nowrap">
                               +{formatRupees(tx.amountPaid)}
                             </p>
                           )}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          {confirmVoidId === tx.id ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={voidingId === tx.id}
-                                onClick={() => void handleVoidTx(tx)}
-                                className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-bold"
-                              >
-                                Delete
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmVoidId(null)}
-                                className="min-h-[32px] px-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
-                              >
-                                {t.cancel}
-                              </button>
-                            </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                        <span className="text-slate-600">
+                          {tx.type === 'sale'
+                            ? `${tx.fuelType === 'petrol' ? t.petrol : t.diesel} · ${formatLitres(
+                                tx.litres,
+                                t.litresShort
+                              )} · ${tx.paymentMode.toUpperCase()}`
+                            : `${t.paymentReceivedLabel} · ${tx.paymentMode.toUpperCase()}`}
+                        </span>
+                        {tx.type === 'sale' &&
+                          (tx.balance > 0 ? (
+                            <span className="font-num font-bold text-red-600">
+                              {t.pendingLabel} {formatRupees(tx.balance)}
+                            </span>
                           ) : (
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => setEditingTx(tx)}
-                                title={t.editEntry}
-                                className="min-h-[34px] min-w-[34px] rounded-lg text-slate-600 hover:text-[#0B5ED7] hover:bg-blue-50 inline-flex items-center justify-center"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmVoidId(tx.id)}
-                                title={t.deleteEntry}
-                                className="min-h-[34px] min-w-[34px] rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 inline-flex items-center justify-center"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          )}
-                        </td>
+                            <span className="font-semibold text-emerald-700">
+                              {t.clearedLabel}
+                            </span>
+                          ))}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <p className="text-xs text-slate-500">
+                          <span className="font-num">{tx.date}</span> · {t.staffName}:{' '}
+                          <span className="font-semibold text-slate-700">{tx.createdByName}</span>
+                        </p>
+
+                        {confirmVoidId === tx.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={voidingId === tx.id}
+                              onClick={() => void handleVoidTx(tx)}
+                              className="min-h-[30px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-bold"
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmVoidId(null)}
+                              className="min-h-[30px] px-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
+                            >
+                              {t.cancel}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingTx(tx)}
+                              className="text-xs font-semibold text-slate-500 hover:text-[#0B5ED7] flex items-center gap-1 py-1 px-1"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>{t.editEntry}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmVoidId(tx.id)}
+                              className="text-xs font-semibold text-slate-400 hover:text-red-600 flex items-center gap-1 py-1 px-1"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>{t.deleteEntry}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+                        <th className="py-3 px-4">{t.date}</th>
+                        <th className="py-3 px-4">Customer</th>
+                        <th className="py-3 px-4">{t.staffName}</th>
+                        <th className="py-3 px-4 text-right">{t.totalAmount}</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm">
+                      {activeTransactions.slice(0, 12).map((tx) => (
+                        <tr key={tx.id} className="hover:bg-slate-50">
+                          <td className="py-3 px-4 font-num text-xs font-semibold text-slate-600 whitespace-nowrap">
+                            {tx.date}
+                          </td>
+                          <td className="py-3 px-4 min-w-[140px]">
+                            <button
+                              type="button"
+                              onClick={() => onOpenCustomer(tx.customerId)}
+                              className="text-left hover:text-[#0B5ED7]"
+                            >
+                              <p className="font-bold text-slate-900 leading-tight">
+                                {tx.customerName}
+                              </p>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {tx.type === 'sale'
+                                  ? `${tx.fuelType === 'petrol' ? t.petrol : t.diesel} · ${formatLitres(
+                                      tx.litres,
+                                      t.litresShort
+                                    )} · ${tx.paymentMode.toUpperCase()}`
+                                  : `${t.paymentReceivedLabel} · ${tx.paymentMode.toUpperCase()}`}
+                              </p>
+                            </button>
+                          </td>
+                          <td className="py-3 px-4 font-semibold text-slate-700 whitespace-nowrap">
+                            {tx.createdByName}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            {tx.type === 'sale' ? (
+                              <>
+                                <p className="font-num font-bold text-slate-900">
+                                  {formatRupees(tx.totalAmount)}
+                                </p>
+                                {tx.balance > 0 ? (
+                                  <p className="text-xs font-num font-semibold text-red-600">
+                                    {t.pendingLabel} {formatRupees(tx.balance)}
+                                  </p>
+                                ) : (
+                                  <p className="text-xs font-semibold text-emerald-700">
+                                    {t.clearedLabel}
+                                  </p>
+                                )}
+                              </>
+                            ) : (
+                              <p className="font-num font-bold text-emerald-700">
+                                +{formatRupees(tx.amountPaid)}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            {confirmVoidId === tx.id ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={voidingId === tx.id}
+                                  onClick={() => void handleVoidTx(tx)}
+                                  className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-bold"
+                                >
+                                  Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmVoidId(null)}
+                                  className="min-h-[32px] px-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
+                                >
+                                  {t.cancel}
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingTx(tx)}
+                                  title={t.editEntry}
+                                  className="min-h-[34px] min-w-[34px] rounded-lg text-slate-600 hover:text-[#0B5ED7] hover:bg-blue-50 inline-flex items-center justify-center"
+                                >
+                                  <Edit3 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmVoidId(tx.id)}
+                                  title={t.deleteEntry}
+                                  className="min-h-[34px] min-w-[34px] rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 inline-flex items-center justify-center"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
 
@@ -751,7 +851,7 @@ export function DashboardView({
       {role === 'owner' && (
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {!isLocalMode && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900">{t.bunkCodeTitle}</p>
                 <p className="text-xs text-slate-500 mt-0.5">{t.shareWithStaff}</p>
@@ -762,7 +862,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => void handleCopyCode()}
-                className="min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 self-start sm:self-center"
               >
                 {copiedCode ? (
                   <>
@@ -780,7 +880,7 @@ export function DashboardView({
           )}
 
           {!station.seededSample && customers.length === 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between gap-4">
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900">{t.loadSampleData}</p>
                 <p className="text-xs text-slate-500 mt-0.5">{t.sampleDataHint}</p>
@@ -789,7 +889,7 @@ export function DashboardView({
                 type="button"
                 disabled={seeding}
                 onClick={() => void handleSeedSample()}
-                className="min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-60"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-60 self-start sm:self-center"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>{seeding ? t.loading : t.loadSampleData}</span>

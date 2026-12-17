@@ -249,11 +249,11 @@ export function CustomersView({
             <span>{t.backToCustomers}</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             {selectedCustomer.phone && (
               <a
                 href={`tel:${selectedCustomer.phone}`}
-                className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5"
+                className="min-h-[42px] px-3 sm:px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5"
               >
                 <Phone className="w-4 h-4 text-emerald-700" />
                 <span>Call</span>
@@ -262,7 +262,7 @@ export function CustomersView({
             <button
               type="button"
               onClick={() => void handleCopyReminder(selectedCustomer)}
-              className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5"
+              className="min-h-[42px] px-3 sm:px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5"
             >
               {copiedReminder ? (
                 <Check className="w-4 h-4 text-emerald-700" />
@@ -274,7 +274,7 @@ export function CustomersView({
             <button
               type="button"
               onClick={() => startEditCustomer(selectedCustomer)}
-              className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5"
+              className="min-h-[42px] px-3 sm:px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-1.5"
             >
               <Edit3 className="w-4 h-4" />
               <span className="hidden sm:inline">{t.editCustomer}</span>
@@ -387,22 +387,22 @@ export function CustomersView({
         )}
 
         {/* Prominent Common Pending Balance Header Card */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 space-y-4 sm:space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 break-words">
                 {selectedCustomer.name}
               </h1>
-              <p className="text-sm text-slate-500 mt-1">
+              <p className="text-sm text-slate-500 mt-1 break-words">
                 {[selectedCustomer.phone, selectedCustomer.vehicleNo].filter(Boolean).join(' · ') ||
                   '—'}
               </p>
             </div>
 
-            <div className="sm:text-right">
+            <div className="sm:text-right shrink-0">
               <p className="text-xs font-bold text-slate-500">{t.totalPending}</p>
               <p
-                className={`text-4xl font-extrabold font-num mt-0.5 ${
+                className={`text-3xl sm:text-4xl font-extrabold font-num mt-0.5 ${
                   selectedCustomer.pendingBalance > 0 ? 'text-red-600' : 'text-emerald-700'
                 }`}
               >
@@ -476,7 +476,7 @@ export function CustomersView({
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
                   <label className="text-sm font-bold text-slate-700">
                     {t.paymentAmountLabel}
                   </label>
@@ -488,7 +488,7 @@ export function CustomersView({
                           String(Math.round(selectedCustomer.pendingBalance * 100) / 100)
                         )
                       }
-                      className="text-xs font-bold text-[#0B5ED7] hover:underline"
+                      className="text-xs font-bold text-[#0B5ED7] hover:underline text-right"
                     >
                       {t.payFullPending} ({formatRupees(selectedCustomer.pendingBalance)})
                     </button>
@@ -535,7 +535,7 @@ export function CustomersView({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {t.date}
@@ -576,14 +576,14 @@ export function CustomersView({
 
         {/* Transaction History (Owner: all staff with Staff Name + Edit/Delete; Staff: strictly their own rows) */}
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
-            <div>
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <h2 className="text-base font-bold text-slate-900">{t.transactionHistory}</h2>
               {role === 'staff' && (
                 <p className="text-xs text-slate-500 mt-0.5">{t.onlyYourEntriesNote}</p>
               )}
             </div>
-            <span className="text-xs font-semibold text-slate-500">
+            <span className="text-xs font-semibold text-slate-500 shrink-0 whitespace-nowrap">
               {customerTx.length} {t.entriesCount}
             </span>
           </div>
@@ -593,52 +593,67 @@ export function CustomersView({
           ) : (
             <div className="divide-y divide-slate-100">
               {customerTx.map((tx) => (
-                <div key={tx.id} className="px-5 py-4 space-y-2">
+                <div key={tx.id} className="px-4 sm:px-5 py-4 space-y-1.5">
+                  {/* Top Row: Clean Title + Primary Amount Only (never overflows or crushes on mobile) */}
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-base font-bold text-slate-900">
-                        {tx.type === 'sale'
-                          ? `${tx.fuelType === 'petrol' ? t.petrol : t.diesel} · ${formatLitres(
-                              tx.litres,
-                              t.litresShort
-                            )} @ ${formatRupees(tx.rate)}`
-                          : t.paymentReceivedLabel}
-                      </p>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {tx.date} · {tx.paymentMode.toUpperCase()} · {t.staffName}:{' '}
-                        <span className="font-semibold text-slate-700">{tx.createdByName}</span>
-                        {tx.notes ? ` · ${tx.notes}` : ''}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-base font-bold text-slate-900 leading-snug">
+                        {tx.type === 'sale' ? (
+                          <>
+                            <span>{tx.fuelType === 'petrol' ? t.petrol : t.diesel}</span>
+                            <span className="text-slate-400 mx-1.5">·</span>
+                            <span className="font-num">
+                              {formatLitres(tx.litres, t.litresShort)}
+                            </span>
+                          </>
+                        ) : (
+                          t.paymentReceivedLabel
+                        )}
                       </p>
                     </div>
 
                     <div className="text-right shrink-0">
                       {tx.type === 'sale' ? (
-                        <>
-                          <p className="text-base font-extrabold font-num text-slate-900">
-                            {formatRupees(tx.totalAmount)}
-                          </p>
-                          <p className="text-xs font-num text-slate-600">
-                            {t.amountPaid}: {formatRupees(tx.amountPaid)}
-                            {tx.balance > 0 && (
-                              <span className="text-red-600 font-bold">
-                                {' '}
-                                · {t.balanceDue}: {formatRupees(tx.balance)}
-                              </span>
-                            )}
-                          </p>
-                        </>
+                        <p className="text-base sm:text-lg font-extrabold font-num text-slate-900 whitespace-nowrap">
+                          {formatRupees(tx.totalAmount)}
+                        </p>
                       ) : (
-                        <p className="text-lg font-extrabold font-num text-emerald-700">
+                        <p className="text-base sm:text-lg font-extrabold font-num text-emerald-700 whitespace-nowrap">
                           +{formatRupees(tx.amountPaid)}
                         </p>
                       )}
                     </div>
                   </div>
 
+                  {/* Secondary Row for Sales: Rate, Paid, Pending (wraps neatly across full width) */}
+                  {tx.type === 'sale' && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-num">
+                      <span className="text-slate-500">
+                        @ {formatRupees(tx.rate)}/{t.litresShort}
+                      </span>
+                      <span className="text-emerald-700 font-semibold">
+                        {t.amountPaid}: {formatRupees(tx.amountPaid)}
+                      </span>
+                      {tx.balance > 0 && (
+                        <span className="text-red-600 font-bold">
+                          {t.balanceDue}: {formatRupees(tx.balance)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Metadata Row: Date, Mode, Staff Name, Notes */}
+                  <p className="text-xs text-slate-500 leading-relaxed break-words">
+                    <span className="font-num">{tx.date}</span> · {tx.paymentMode.toUpperCase()} ·{' '}
+                    {t.staffName}:{' '}
+                    <span className="font-semibold text-slate-700">{tx.createdByName}</span>
+                    {tx.notes ? ` · ${tx.notes}` : ''}
+                  </p>
+
                   {role === 'owner' && (
-                    <div className="flex justify-end items-center gap-3">
+                    <div className="flex flex-wrap justify-end items-center gap-2 pt-1">
                       {confirmVoidId === tx.id ? (
-                        <div className="flex items-center gap-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
                           <span className="text-red-700 font-semibold">{t.confirmDeleteEntry}</span>
                           <button
                             type="button"
@@ -661,7 +676,7 @@ export function CustomersView({
                           <button
                             type="button"
                             onClick={() => setEditingTx(tx)}
-                            className="text-xs font-semibold text-slate-500 hover:text-[#0B5ED7] flex items-center gap-1 py-1"
+                            className="text-xs font-semibold text-slate-500 hover:text-[#0B5ED7] flex items-center gap-1 py-1 px-1.5"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                             <span>{t.editEntry}</span>
@@ -669,7 +684,7 @@ export function CustomersView({
                           <button
                             type="button"
                             onClick={() => setConfirmVoidId(tx.id)}
-                            className="text-xs font-semibold text-slate-400 hover:text-red-600 flex items-center gap-1 py-1"
+                            className="text-xs font-semibold text-slate-400 hover:text-red-600 flex items-center gap-1 py-1 px-1.5"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>{t.deleteEntry}</span>
@@ -819,7 +834,7 @@ export function CustomersView({
                 key={key}
                 type="button"
                 onClick={() => setFilter(key)}
-                className={`min-h-[42px] px-4 rounded-xl text-sm font-bold transition-colors whitespace-nowrap ${
+                className={`min-h-[42px] px-2 sm:px-4 rounded-xl text-xs sm:text-sm font-bold transition-colors truncate ${
                   filter === key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                 }`}
               >
@@ -849,9 +864,9 @@ export function CustomersView({
                 key={c.id}
                 type="button"
                 onClick={() => onSelectCustomer(c.id)}
-                className="w-full min-h-[72px] px-5 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition-colors"
+                className="w-full min-h-[70px] px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition-colors"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-base sm:text-lg font-bold text-slate-900 truncate">
                     {c.name}
                   </p>
@@ -860,11 +875,11 @@ export function CustomersView({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                   <div className="text-right">
                     {c.pendingBalance > 0 ? (
                       <>
-                        <p className="text-lg font-extrabold font-num text-red-600">
+                        <p className="text-base sm:text-lg font-extrabold font-num text-red-600 whitespace-nowrap">
                           {formatRupees(c.pendingBalance)}
                         </p>
                         <p className="text-xs font-semibold text-red-500">{t.pendingLabel}</p>

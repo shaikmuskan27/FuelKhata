@@ -215,24 +215,25 @@ export function LoginAndSetup({
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col">
+    <div className="min-h-screen bg-[#F6F7F9] flex flex-col overflow-x-hidden">
       {/* Top Bar */}
-      <header className="w-full bg-white border-b border-slate-200 px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-[#0B5ED7] text-white flex items-center justify-center">
-            <Fuel className="w-5 h-5" />
+      <header className="w-full bg-white border-b border-slate-200 px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 shrink-0 min-w-0">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#0B5ED7] text-white flex items-center justify-center shrink-0">
+            <Fuel className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <span className="text-xl font-extrabold tracking-tight text-slate-900 whitespace-nowrap">
+          <span className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 whitespace-nowrap truncate">
             {t.appName}
           </span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           <LanguageToggle lang={lang} onChange={onLangChange} />
           {user && auth && (
             <button
               type="button"
               onClick={() => void signOut(auth)}
-              className="min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              aria-label={t.signOut}
+              className="min-h-[38px] min-w-[38px] sm:min-h-[40px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden sm:inline">{t.signOut}</span>

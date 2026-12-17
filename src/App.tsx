@@ -680,20 +680,20 @@ function FuelKhataApp() {
   const selectedSwitchAcc = localAccounts.find((a) => a.id === switchAccountId);
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] flex flex-col">
+    <div className="min-h-screen bg-[#F6F7F9] flex flex-col overflow-x-hidden">
       {/* Sticky Top Header */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 print:hidden">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-2 sm:gap-4 md:gap-8">
           <button
             type="button"
             onClick={() => {
               setSelectedCustomerId(null);
               setActiveTab('home');
             }}
-            className="text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0 flex items-center gap-2"
+            className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0 flex items-center gap-1.5 sm:gap-2 min-w-0"
           >
             <Fuel className="w-5 h-5 text-[#0B5ED7] shrink-0" />
-            <span>{t.appName}</span>
+            <span className="truncate">{t.appName}</span>
           </button>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-semibold">
@@ -719,14 +719,14 @@ function FuelKhataApp() {
             })}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <LanguageToggle lang={lang} onChange={handleLangChange} />
             <button
               type="button"
               onClick={handleSignOut}
               aria-label={t.signOut}
               title={t.signOut}
-              className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 text-sm font-semibold whitespace-nowrap shrink-0"
+              className="min-h-[38px] min-w-[38px] sm:min-h-[40px] sm:min-w-[40px] px-2 sm:px-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 text-sm font-semibold whitespace-nowrap shrink-0"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden lg:inline">{t.signOut}</span>
@@ -736,10 +736,10 @@ function FuelKhataApp() {
       </header>
 
       {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-24 md:pb-12 space-y-5">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 pt-3.5 sm:pt-6 pb-24 md:pb-12 space-y-4 sm:space-y-5">
         {/* Clean Bunk Context & Role Bar */}
-        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 print:hidden">
-          <div className="min-w-0 truncate">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-600 print:hidden">
+          <div className="min-w-0 flex-1 truncate">
             <span className="font-bold text-slate-900">{station.name}</span>
             <span className="mx-1.5 text-slate-400">·</span>
             <span className="font-semibold text-slate-800">{currentUserName}</span>
@@ -768,7 +768,7 @@ function FuelKhataApp() {
             <button
               type="button"
               onClick={() => setActiveTab('reports')}
-              className="md:hidden text-xs font-bold text-[#0B5ED7] flex items-center gap-1 shrink-0 min-h-[32px] px-1"
+              className="md:hidden text-xs font-bold text-[#0B5ED7] flex items-center gap-1 shrink-0 min-h-[32px] px-1.5 rounded-lg hover:bg-blue-50"
             >
               <BarChart3 className="w-3.5 h-3.5" />
               <span>{t.navReports}</span>

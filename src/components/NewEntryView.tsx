@@ -240,9 +240,9 @@ export function NewEntryView({
 
   return (
     <div className="max-w-3xl mx-auto space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-extrabold text-slate-900">{t.dailyEntryTitle}</h1>
-        <span className="text-sm font-semibold font-num text-slate-500">{date}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">{t.dailyEntryTitle}</h1>
+        <span className="text-xs sm:text-sm font-semibold font-num text-slate-500">{date}</span>
       </div>
 
       {savedBanner && (
@@ -284,10 +284,10 @@ export function NewEntryView({
         </div>
       )}
 
-      <form onSubmit={handleSaveEntry} className="space-y-5">
+      <form onSubmit={handleSaveEntry} className="space-y-4 sm:space-y-5">
         {/* 1. Customer Searchable Dropdown + Quick Add */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-sm font-bold text-slate-800">{t.selectCustomer}</label>
             <button
               type="button"
@@ -462,25 +462,27 @@ export function NewEntryView({
         </div>
 
         {/* 2. Fuel Type & Quantity */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-5">
-          <div className="grid grid-cols-2 gap-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4 sm:space-y-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => handleFuelChange('petrol')}
-              className={`min-h-[68px] p-4 rounded-2xl border-2 flex items-center justify-center gap-3 transition-all ${
+              className={`min-h-[64px] sm:min-h-[68px] p-3 sm:p-4 rounded-2xl border-2 flex items-center justify-center gap-2 sm:gap-3 transition-all ${
                 fuelType === 'petrol'
                   ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
               }`}
             >
               <Fuel
-                className={`w-6 h-6 shrink-0 ${
+                className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${
                   fuelType === 'petrol' ? 'text-emerald-700' : 'text-slate-400'
                 }`}
               />
-              <div className="text-left">
-                <p className="text-lg font-extrabold leading-tight">{t.petrol}</p>
-                <p className="text-xs font-num opacity-80">
+              <div className="text-left min-w-0">
+                <p className="text-base sm:text-lg font-extrabold leading-tight truncate">
+                  {t.petrol}
+                </p>
+                <p className="text-xs font-num opacity-80 truncate">
                   {formatRupees(station.petrolRate)}/{t.litresShort}
                 </p>
               </div>
@@ -489,33 +491,35 @@ export function NewEntryView({
             <button
               type="button"
               onClick={() => handleFuelChange('diesel')}
-              className={`min-h-[68px] p-4 rounded-2xl border-2 flex items-center justify-center gap-3 transition-all ${
+              className={`min-h-[64px] sm:min-h-[68px] p-3 sm:p-4 rounded-2xl border-2 flex items-center justify-center gap-2 sm:gap-3 transition-all ${
                 fuelType === 'diesel'
                   ? 'border-amber-600 bg-amber-50 text-amber-950'
                   : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
               }`}
             >
               <Droplets
-                className={`w-6 h-6 shrink-0 ${
+                className={`w-5 h-5 sm:w-6 sm:h-6 shrink-0 ${
                   fuelType === 'diesel' ? 'text-amber-700' : 'text-slate-400'
                 }`}
               />
-              <div className="text-left">
-                <p className="text-lg font-extrabold leading-tight">{t.diesel}</p>
-                <p className="text-xs font-num opacity-80">
+              <div className="text-left min-w-0">
+                <p className="text-base sm:text-lg font-extrabold leading-tight truncate">
+                  {t.diesel}
+                </p>
+                <p className="text-xs font-num opacity-80 truncate">
                   {formatRupees(station.dieselRate)}/{t.litresShort}
                 </p>
               </div>
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-slate-700">{t.quickLitres}</span>
             <div className="inline-flex p-1 bg-slate-100 rounded-xl">
               <button
                 type="button"
                 onClick={() => setInputMode('litres')}
-                className={`min-h-[36px] px-3 rounded-lg text-xs font-bold transition-colors ${
+                className={`min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors ${
                   inputMode === 'litres' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                 }`}
               >
@@ -524,7 +528,7 @@ export function NewEntryView({
               <button
                 type="button"
                 onClick={() => setInputMode('amount')}
-                className={`min-h-[36px] px-3 rounded-lg text-xs font-bold transition-colors ${
+                className={`min-h-[36px] px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-colors ${
                   inputMode === 'amount' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                 }`}
               >
@@ -634,14 +638,16 @@ export function NewEntryView({
             </div>
           )}
 
-          <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-4">
-            <div>
+          <div className="p-4 rounded-2xl bg-slate-900 text-white flex items-center justify-between gap-3">
+            <div className="min-w-0">
               <p className="text-xs text-slate-300 font-medium">{t.totalAmount}</p>
-              <p className="text-3xl font-extrabold font-num">{formatRupees(computedTotal)}</p>
+              <p className="text-2xl sm:text-3xl font-extrabold font-num truncate">
+                {formatRupees(computedTotal)}
+              </p>
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <p className="text-xs text-slate-300 font-medium">{t.litres}</p>
-              <p className="text-xl font-bold font-num">
+              <p className="text-lg sm:text-xl font-bold font-num whitespace-nowrap">
                 {formatLitres(computedLitres, t.litresShort)}
               </p>
             </div>
@@ -649,53 +655,53 @@ export function NewEntryView({
         </div>
 
         {/* 3. Payment Mode, Paid Amount & Auto Balance */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-4">
           <label className="block text-sm font-bold text-slate-800">{t.paymentMode}</label>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setPaymentMode('cash')}
-              className={`min-h-[56px] px-3 rounded-xl border-2 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
+              className={`min-h-[52px] sm:min-h-[56px] px-2 sm:px-3 rounded-xl border-2 font-bold text-xs sm:text-base flex items-center justify-center gap-1.5 sm:gap-2 transition-all ${
                 paymentMode === 'cash'
                   ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
                   : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
-              <Banknote className="w-5 h-5 shrink-0" />
-              <span>{t.cash}</span>
+              <Banknote className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+              <span className="truncate">{t.cash}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setPaymentMode('upi')}
-              className={`min-h-[56px] px-3 rounded-xl border-2 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
+              className={`min-h-[52px] sm:min-h-[56px] px-2 sm:px-3 rounded-xl border-2 font-bold text-xs sm:text-base flex items-center justify-center gap-1.5 sm:gap-2 transition-all ${
                 paymentMode === 'upi'
                   ? 'border-[#0B5ED7] bg-blue-50 text-blue-900'
                   : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
-              <Smartphone className="w-5 h-5 shrink-0" />
-              <span>{t.upi}</span>
+              <Smartphone className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+              <span className="truncate">{t.upi}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setPaymentMode('credit')}
-              className={`min-h-[56px] px-3 rounded-xl border-2 font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
+              className={`min-h-[52px] sm:min-h-[56px] px-2 sm:px-3 rounded-xl border-2 font-bold text-xs sm:text-base flex items-center justify-center gap-1.5 sm:gap-2 transition-all ${
                 paymentMode === 'credit'
                   ? 'border-red-600 bg-red-50 text-red-900'
                   : 'border-slate-200 bg-white text-slate-700'
               }`}
             >
-              <CreditCard className="w-5 h-5 shrink-0" />
-              <span>{t.credit}</span>
+              <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+              <span className="truncate">{t.credit}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
             <div>
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                 <label className="text-sm font-bold text-slate-700">{t.amountPaid} (₹)</label>
                 <div className="flex items-center gap-2">
                   <button

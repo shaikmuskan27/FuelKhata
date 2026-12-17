@@ -732,7 +732,7 @@ export function ReportsView({
             key={tab.key}
             type="button"
             onClick={() => setSubTab(tab.key)}
-            className={`min-h-[44px] px-3 rounded-xl text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`min-h-[42px] px-2 sm:px-3 rounded-xl text-xs sm:text-sm font-bold transition-colors truncate ${
               activeTab === tab.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
             }`}
           >
@@ -745,7 +745,7 @@ export function ReportsView({
       {(activeTab === 'daily' || activeTab === 'monthly') && (
         <div className="space-y-5">
           {/* Date/Month Picker + Owner Staff Filter Dropdown */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap">
               <label className="text-sm font-bold text-slate-700 mr-1">
                 {activeTab === 'daily' ? t.selectDate : t.selectMonth}
@@ -781,14 +781,14 @@ export function ReportsView({
                   type="date"
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-slate-300 font-num font-bold text-slate-900"
+                  className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-slate-300 font-num font-bold text-slate-900"
                 />
               ) : (
                 <input
                   type="month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-slate-300 font-num font-bold text-slate-900"
+                  className="w-full sm:w-auto min-h-[44px] px-3.5 rounded-xl border border-slate-300 font-num font-bold text-slate-900"
                 />
               )}
             </div>
@@ -803,7 +803,7 @@ export function ReportsView({
                   aria-label="Filter report by staff"
                   value={staffFilter}
                   onChange={(e) => setStaffFilter(e.target.value)}
-                  className="min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-3.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
                 >
                   <option value="all">{t.allStaff}</option>
                   {staffOptions.map((s) => (
@@ -894,176 +894,320 @@ export function ReportsView({
 
           {activeTab === 'daily' ? (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-slate-900">
+              <div className="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                   {selectedDate} · {dailyData.txs.length} {t.entriesCount}
                 </h2>
-                <span className="text-xs font-semibold text-slate-500">{activeStaffLabel}</span>
+                <span className="text-xs font-semibold text-slate-500 shrink-0">
+                  {activeStaffLabel}
+                </span>
               </div>
               {dailyData.txs.length === 0 ? (
                 <div className="p-8 text-center text-sm text-slate-500">{t.noEntriesToday}</div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
-                        <th className="py-3 px-4">Customer</th>
-                        {role === 'owner' && <th className="py-3 px-4">{t.staffName}</th>}
-                        <th className="py-3 px-4">Fuel / Mode</th>
-                        <th className="py-3 px-4 text-right">{t.totalAmount}</th>
-                        <th className="py-3 px-4 text-right">{t.amountPaid}</th>
-                        {role === 'owner' && (
-                          <th className="py-3 px-4 text-right print:hidden">Actions</th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 text-sm">
-                      {dailyData.txs.map((tx) => (
-                        <tr key={tx.id} className="hover:bg-slate-50">
-                          <td className="py-3.5 px-4">
-                            <button
-                              type="button"
-                              onClick={() => onOpenCustomer(tx.customerId)}
-                              className="text-left font-bold text-slate-900 hover:text-[#0B5ED7]"
-                            >
+                <>
+                  {/* Mobile Card List */}
+                  <div className="md:hidden divide-y divide-slate-100">
+                    {dailyData.txs.map((tx) => (
+                      <div key={tx.id} className="px-4 py-3.5 space-y-1.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <button
+                            type="button"
+                            onClick={() => onOpenCustomer(tx.customerId)}
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <p className="text-base font-bold text-slate-900 truncate">
                               {tx.customerName}
-                            </button>
-                            {tx.notes && (
-                              <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[200px]">
-                                {tx.notes}
+                            </p>
+                          </button>
+                          <div className="text-right shrink-0">
+                            {tx.type === 'sale' ? (
+                              <p className="text-base font-extrabold font-num text-slate-900 whitespace-nowrap">
+                                {formatRupees(tx.totalAmount)}
+                              </p>
+                            ) : (
+                              <p className="text-base font-extrabold font-num text-emerald-700 whitespace-nowrap">
+                                +{formatRupees(tx.amountPaid)}
                               </p>
                             )}
-                          </td>
-                          {role === 'owner' && (
-                            <td className="py-3.5 px-4 font-semibold text-slate-700 whitespace-nowrap">
-                              {tx.createdByName}
-                            </td>
-                          )}
-                          <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                          <span className="text-slate-600">
                             {tx.type === 'sale'
                               ? `${tx.fuelType === 'petrol' ? t.petrol : t.diesel} · ${formatLitres(
                                   tx.litres,
                                   t.litresShort
                                 )} · ${tx.paymentMode.toUpperCase()}`
                               : `${t.paymentReceivedLabel} · ${tx.paymentMode.toUpperCase()}`}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-num font-bold text-slate-900 whitespace-nowrap">
-                            {tx.type === 'sale' ? formatRupees(tx.totalAmount) : '—'}
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <p className="font-num font-bold text-emerald-700">
-                              {formatRupees(tx.amountPaid)}
+                          </span>
+                          {tx.type === 'sale' && (
+                            <span className="font-num font-semibold text-emerald-700">
+                              {t.amountPaid}: {formatRupees(tx.amountPaid)}
+                            </span>
+                          )}
+                          {tx.type === 'sale' && tx.balance > 0 && (
+                            <span className="font-num font-bold text-red-600">
+                              {t.pendingLabel}: {formatRupees(tx.balance)}
+                            </span>
+                          )}
+                        </div>
+
+                        {(role === 'owner' || tx.notes) && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                            <p className="text-xs text-slate-500 break-words">
+                              {role === 'owner' ? `${t.staffName}: ${tx.createdByName}` : ''}
+                              {role === 'owner' && tx.notes ? ' · ' : ''}
+                              {tx.notes || ''}
                             </p>
-                            {tx.type === 'sale' && tx.balance > 0 && (
-                              <p className="text-xs font-num font-bold text-red-600">
-                                {t.pendingLabel} {formatRupees(tx.balance)}
-                              </p>
-                            )}
-                          </td>
-                          {role === 'owner' && (
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap print:hidden">
-                              {confirmVoidId === tx.id ? (
-                                <div className="inline-flex items-center gap-1.5">
+                            {role === 'owner' && (
+                              confirmVoidId === tx.id ? (
+                                <div className="flex items-center gap-1.5">
                                   <button
                                     type="button"
                                     disabled={voidingId === tx.id}
                                     onClick={() => void handleVoidTx(tx)}
-                                    className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-bold"
+                                    className="min-h-[30px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-bold"
                                   >
                                     Delete
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmVoidId(null)}
-                                    className="min-h-[32px] px-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
+                                    className="min-h-[30px] px-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
                                   >
                                     {t.cancel}
                                   </button>
                                 </div>
                               ) : (
-                                <div className="inline-flex items-center gap-1">
+                                <div className="flex items-center gap-2">
                                   <button
                                     type="button"
                                     onClick={() => setEditingTx(tx)}
-                                    title={t.editEntry}
-                                    className="min-h-[34px] min-w-[34px] rounded-lg text-slate-600 hover:text-[#0B5ED7] hover:bg-blue-50 inline-flex items-center justify-center"
+                                    className="text-xs font-semibold text-slate-500 hover:text-[#0B5ED7] flex items-center gap-1 py-1 px-1"
                                   >
-                                    <Edit3 className="w-4 h-4" />
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                    <span>{t.editEntry}</span>
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmVoidId(tx.id)}
-                                    title={t.deleteEntry}
-                                    className="min-h-[34px] min-w-[34px] rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 inline-flex items-center justify-center"
+                                    className="text-xs font-semibold text-slate-400 hover:text-red-600 flex items-center gap-1 py-1 px-1"
                                   >
-                                    <Trash2 className="w-4 h-4" />
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <span>{t.deleteEntry}</span>
                                   </button>
                                 </div>
-                              )}
-                            </td>
+                              )
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+                          <th className="py-3 px-4">Customer</th>
+                          {role === 'owner' && <th className="py-3 px-4">{t.staffName}</th>}
+                          <th className="py-3 px-4">Fuel / Mode</th>
+                          <th className="py-3 px-4 text-right">{t.totalAmount}</th>
+                          <th className="py-3 px-4 text-right">{t.amountPaid}</th>
+                          {role === 'owner' && (
+                            <th className="py-3 px-4 text-right print:hidden">Actions</th>
                           )}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-sm">
+                        {dailyData.txs.map((tx) => (
+                          <tr key={tx.id} className="hover:bg-slate-50">
+                            <td className="py-3.5 px-4">
+                              <button
+                                type="button"
+                                onClick={() => onOpenCustomer(tx.customerId)}
+                                className="text-left font-bold text-slate-900 hover:text-[#0B5ED7]"
+                              >
+                                {tx.customerName}
+                              </button>
+                              {tx.notes && (
+                                <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[200px]">
+                                  {tx.notes}
+                                </p>
+                              )}
+                            </td>
+                            {role === 'owner' && (
+                              <td className="py-3.5 px-4 font-semibold text-slate-700 whitespace-nowrap">
+                                {tx.createdByName}
+                              </td>
+                            )}
+                            <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                              {tx.type === 'sale'
+                                ? `${tx.fuelType === 'petrol' ? t.petrol : t.diesel} · ${formatLitres(
+                                    tx.litres,
+                                    t.litresShort
+                                  )} · ${tx.paymentMode.toUpperCase()}`
+                                : `${t.paymentReceivedLabel} · ${tx.paymentMode.toUpperCase()}`}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-num font-bold text-slate-900 whitespace-nowrap">
+                              {tx.type === 'sale' ? formatRupees(tx.totalAmount) : '—'}
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <p className="font-num font-bold text-emerald-700">
+                                {formatRupees(tx.amountPaid)}
+                              </p>
+                              {tx.type === 'sale' && tx.balance > 0 && (
+                                <p className="text-xs font-num font-bold text-red-600">
+                                  {t.pendingLabel} {formatRupees(tx.balance)}
+                                </p>
+                              )}
+                            </td>
+                            {role === 'owner' && (
+                              <td className="py-3.5 px-4 text-right whitespace-nowrap print:hidden">
+                                {confirmVoidId === tx.id ? (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={voidingId === tx.id}
+                                      onClick={() => void handleVoidTx(tx)}
+                                      className="min-h-[32px] px-2.5 rounded-lg bg-red-600 text-white text-xs font-bold"
+                                    >
+                                      Delete
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmVoidId(null)}
+                                      className="min-h-[32px] px-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold"
+                                    >
+                                      {t.cancel}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingTx(tx)}
+                                      title={t.editEntry}
+                                      className="min-h-[34px] min-w-[34px] rounded-lg text-slate-600 hover:text-[#0B5ED7] hover:bg-blue-50 inline-flex items-center justify-center"
+                                    >
+                                      <Edit3 className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmVoidId(tx.id)}
+                                      title={t.deleteEntry}
+                                      className="min-h-[34px] min-w-[34px] rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 inline-flex items-center justify-center"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           ) : (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
-                      <th className="py-3.5 px-4">{t.date}</th>
-                      <th className="py-3.5 px-4 text-right">{t.entriesCount}</th>
-                      <th className="py-3.5 px-4 text-right">{t.petrol}</th>
-                      <th className="py-3.5 px-4 text-right">{t.diesel}</th>
-                      <th className="py-3.5 px-4 text-right">{t.totalAmount}</th>
-                      <th className="py-3.5 px-4 text-right">{t.amountPaid}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm">
-                    {monthlyData.byDay.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="py-8 text-center text-slate-500">
-                          {t.noTransactionsYet}
-                        </td>
-                      </tr>
-                    ) : (
-                      monthlyData.byDay.map((row) => (
-                        <tr
-                          key={row.date}
-                          onClick={() => {
-                            setSelectedDate(row.date);
-                            setSubTab('daily');
-                          }}
-                          className="hover:bg-slate-50 cursor-pointer"
-                        >
-                          <td className="py-3.5 px-4 font-num font-bold text-slate-900 whitespace-nowrap">
+              {monthlyData.byDay.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500">{t.noTransactionsYet}</div>
+              ) : (
+                <>
+                  {/* Mobile Card List */}
+                  <div className="md:hidden divide-y divide-slate-100">
+                    {monthlyData.byDay.map((row) => (
+                      <button
+                        key={row.date}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDate(row.date);
+                          setSubTab('daily');
+                        }}
+                        className="w-full px-4 py-3.5 text-left hover:bg-slate-50 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-num font-bold text-slate-900 text-base">
                             {row.date}
-                          </td>
-                          <td className="py-3.5 px-4 font-num text-right text-slate-600 whitespace-nowrap">
-                            {row.count}
-                          </td>
-                          <td className="py-3.5 px-4 font-num text-right text-emerald-700 whitespace-nowrap">
-                            {formatLitres(row.petrolL, t.litresShort)}
-                          </td>
-                          <td className="py-3.5 px-4 font-num text-right text-amber-700 whitespace-nowrap">
-                            {formatLitres(row.dieselL, t.litresShort)}
-                          </td>
-                          <td className="py-3.5 px-4 font-num font-bold text-right text-slate-900 whitespace-nowrap">
+                          </span>
+                          <span className="font-num font-extrabold text-slate-900 text-base">
                             {formatRupees(row.sales)}
-                          </td>
-                          <td className="py-3.5 px-4 font-num font-bold text-right text-emerald-700 whitespace-nowrap">
-                            {formatRupees(row.collected)}
-                          </td>
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-600 font-num">
+                            {row.count} {t.entriesCount} ·{' '}
+                            <span className="text-emerald-700 font-semibold">
+                              P {formatLitres(row.petrolL, t.litresShort)}
+                            </span>{' '}
+                            ·{' '}
+                            <span className="text-amber-700 font-semibold">
+                              D {formatLitres(row.dieselL, t.litresShort)}
+                            </span>
+                          </span>
+                          <span className="font-num font-bold text-emerald-700">
+                            Paid {formatRupees(row.collected)}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+                          <th className="py-3.5 px-4">{t.date}</th>
+                          <th className="py-3.5 px-4 text-right">{t.entriesCount}</th>
+                          <th className="py-3.5 px-4 text-right">{t.petrol}</th>
+                          <th className="py-3.5 px-4 text-right">{t.diesel}</th>
+                          <th className="py-3.5 px-4 text-right">{t.totalAmount}</th>
+                          <th className="py-3.5 px-4 text-right">{t.amountPaid}</th>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-sm">
+                        {monthlyData.byDay.map((row) => (
+                          <tr
+                            key={row.date}
+                            onClick={() => {
+                              setSelectedDate(row.date);
+                              setSubTab('daily');
+                            }}
+                            className="hover:bg-slate-50 cursor-pointer"
+                          >
+                            <td className="py-3.5 px-4 font-num font-bold text-slate-900 whitespace-nowrap">
+                              {row.date}
+                            </td>
+                            <td className="py-3.5 px-4 font-num text-right text-slate-600 whitespace-nowrap">
+                              {row.count}
+                            </td>
+                            <td className="py-3.5 px-4 font-num text-right text-emerald-700 whitespace-nowrap">
+                              {formatLitres(row.petrolL, t.litresShort)}
+                            </td>
+                            <td className="py-3.5 px-4 font-num text-right text-amber-700 whitespace-nowrap">
+                              {formatLitres(row.dieselL, t.litresShort)}
+                            </td>
+                            <td className="py-3.5 px-4 font-num font-bold text-right text-slate-900 whitespace-nowrap">
+                              {formatRupees(row.sales)}
+                            </td>
+                            <td className="py-3.5 px-4 font-num font-bold text-right text-emerald-700 whitespace-nowrap">
+                              {formatRupees(row.collected)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -1116,14 +1260,68 @@ export function ReportsView({
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div className="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">{t.staffReport}</h2>
               <span className="text-xs font-bold text-slate-500">
                 {t.overallEntries}: {staffBreakdown.overall.entriesCount}
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Cards for Staff Breakdown */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {staffBreakdown.rows.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500">{t.noTransactionsYet}</div>
+              ) : (
+                <>
+                  {staffBreakdown.rows.map((row) => (
+                    <button
+                      key={row.staffId}
+                      type="button"
+                      onClick={() => {
+                        setStaffFilter(row.staffId);
+                        setSubTab(staffScope === 'monthly' ? 'monthly' : 'daily');
+                      }}
+                      className="w-full px-4 py-3.5 text-left hover:bg-slate-50 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-base font-bold text-slate-900 truncate">
+                          {row.staffName}
+                        </span>
+                        <span className="text-base font-extrabold font-num text-slate-900 shrink-0">
+                          {formatRupees(row.totalSales)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-num">
+                        <span className="text-slate-600">
+                          {row.entriesCount} {t.entriesCount} ·{' '}
+                          {formatLitres(row.totalLitres, t.litresShort)}
+                        </span>
+                        <span className="text-emerald-700 font-semibold">
+                          Paid {formatRupees(row.collected)}
+                        </span>
+                        {row.pending > 0 && (
+                          <span className="text-red-600 font-bold">
+                            {t.pendingLabel} {formatRupees(row.pending)}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                  <div className="px-4 py-3.5 bg-slate-50 flex items-center justify-between gap-2 text-xs font-bold">
+                    <span className="text-slate-900">{t.allStaff} (Overall)</span>
+                    <span className="font-num text-slate-900">
+                      {formatRupees(staffBreakdown.overall.totalSales)} · Paid{' '}
+                      <span className="text-emerald-700">
+                        {formatRupees(staffBreakdown.overall.totalCollected)}
+                      </span>
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
@@ -1391,7 +1589,7 @@ export function ReportsView({
                 </div>
 
                 {pdfRangePreset === 'custom' && (
-                  <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
                         From Date
@@ -1401,7 +1599,7 @@ export function ReportsView({
                         required
                         value={pdfFromDate}
                         onChange={(e) => setPdfFromDate(e.target.value)}
-                        className="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white font-num font-bold text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white font-num font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
                       />
                     </div>
                     <div>
@@ -1413,7 +1611,7 @@ export function ReportsView({
                         required
                         value={pdfToDate}
                         onChange={(e) => setPdfToDate(e.target.value)}
-                        className="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 bg-white font-num font-bold text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white font-num font-bold text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B5ED7]"
                       />
                     </div>
                   </div>

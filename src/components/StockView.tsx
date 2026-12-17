@@ -311,28 +311,30 @@ export function StockView({
 
       {/* Live Shared Tank Gauges */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                <Fuel className="w-6 h-6" />
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                <Fuel className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900">{t.petrol}</h2>
-                <p className="text-xs text-slate-500 font-num">
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                  {t.petrol}
+                </h2>
+                <p className="text-xs text-slate-500 font-num truncate">
                   {t.capacityLabel}: {formatLitres(station.petrolCapacity, t.litresShort)}
                 </p>
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <p
-                className={`text-3xl font-extrabold font-num ${
+                className={`text-2xl sm:text-3xl font-extrabold font-num whitespace-nowrap ${
                   petrolLow ? 'text-red-600' : 'text-emerald-700'
                 }`}
               >
                 {formatLitres(station.petrolStock, t.litresShort)}
               </p>
-              <p className="text-xs text-slate-500 font-num">
+              <p className="text-xs text-slate-500 font-num whitespace-nowrap">
                 {formatRupees(station.petrolRate)} / {t.litresShort}
               </p>
             </div>
@@ -356,28 +358,30 @@ export function StockView({
           )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
           <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
-                <Droplets className="w-6 h-6" />
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                <Droplets className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
-              <div>
-                <h2 className="text-lg font-extrabold text-slate-900">{t.diesel}</h2>
-                <p className="text-xs text-slate-500 font-num">
+              <div className="min-w-0">
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                  {t.diesel}
+                </h2>
+                <p className="text-xs text-slate-500 font-num truncate">
                   {t.capacityLabel}: {formatLitres(station.dieselCapacity, t.litresShort)}
                 </p>
               </div>
             </div>
-            <div className="text-right">
+            <div className="text-right shrink-0">
               <p
-                className={`text-3xl font-extrabold font-num ${
+                className={`text-2xl sm:text-3xl font-extrabold font-num whitespace-nowrap ${
                   dieselLow ? 'text-red-600' : 'text-amber-700'
                 }`}
               >
                 {formatLitres(station.dieselStock, t.litresShort)}
               </p>
-              <p className="text-xs text-slate-500 font-num">
+              <p className="text-xs text-slate-500 font-num whitespace-nowrap">
                 {formatRupees(station.dieselRate)} / {t.litresShort}
               </p>
             </div>
@@ -448,7 +452,7 @@ export function StockView({
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {TANKER_PRESETS.map((val) => (
                 <button
                   key={val}
@@ -535,20 +539,20 @@ export function StockView({
             ) : (
               <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
                 {stockLogs.map((log) => (
-                  <div key={log.id} className="px-5 py-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-base font-bold text-slate-900">
+                  <div key={log.id} className="px-4 sm:px-5 py-3.5 space-y-1.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-base font-bold text-slate-900 break-words">
                           {log.fuelType === 'petrol' ? t.petrol : t.diesel}
                           {log.tankerRef ? ` · ${log.tankerRef}` : ''}
                         </p>
-                        <p className="text-xs text-slate-500 truncate">
-                          {log.date} · {log.createdByName}
+                        <p className="text-xs text-slate-500 break-words mt-0.5">
+                          <span className="font-num">{log.date}</span> · {log.createdByName}
                           {log.notes ? ` · ${log.notes}` : ''}
                         </p>
                       </div>
                       <span
-                        className={`text-lg font-extrabold font-num shrink-0 ${
+                        className={`text-base sm:text-lg font-extrabold font-num shrink-0 whitespace-nowrap ${
                           log.fuelType === 'petrol' ? 'text-emerald-700' : 'text-amber-700'
                         }`}
                       >
@@ -557,7 +561,7 @@ export function StockView({
                     </div>
                     <div className="flex justify-end">
                       {confirmVoidLogId === log.id ? (
-                        <div className="flex items-center gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className="text-red-700 font-semibold">Undo tanker log?</span>
                           <button
                             type="button"
